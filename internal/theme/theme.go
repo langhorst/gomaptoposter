@@ -31,7 +31,14 @@ type Theme struct {
 	RoadTertiary    string `json:"road_tertiary"`
 	RoadResidential string `json:"road_residential"`
 	RoadDefault     string `json:"road_default"`
+	// Route is an optional accent color for an overlaid GPS trace. Themes that
+	// omit it fall back to DefaultRouteColor.
+	Route string `json:"route"`
 }
+
+// DefaultRouteColor is a vivid red used for GPS route overlays when neither the
+// theme nor the --route-color flag specifies one.
+const DefaultRouteColor = "#E63946"
 
 const themesDir = "themes"
 

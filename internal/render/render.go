@@ -37,21 +37,28 @@ type Params struct {
 	DisplayCity string // resolved i18n/override name for the city label
 	DisplayCtry string // resolved label for the country
 	Center      geo.Point
-	DistMeters  float64 // the Python "compensated_dist"
+	CropHalfX   float64 // half-width of the crop in meters (center -> left/right edge)
+	CropHalfY   float64 // half-height of the crop in meters (center -> bottom/top edge)
 	WidthIn     float64
 	HeightIn    float64
 	Theme       theme.Theme
 	Faces       *fonts.Faces
+	RouteColor  string // hex color for the overlaid GPS trace (if any)
 	OutputFile  string
 	Format      string // png | svg | pdf
 }
+
+// routeWidthPt is the GPS-trace stroke width in points (scaled by poster size),
+// chosen to read as the hero line above the road network.
+const routeWidthPt = 2.4
 
 // roadDrawOrder lists highway buckets from least to most important so major
 // roads are stroked last (on top), matching the visual layering intent.
 var roadDrawOrder = []string{"default", "residential", "tertiary", "secondary", "primary", "motorway"}
 
-// Poster fetches no data itself; it renders the supplied roads/water/parks.
-func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon) error {
+// Poster renders the supplied roads/water/parks plus an optional GPS route
+// (route may be nil). It fetches no data itself.
+func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon, route []orb.LineString) error {
 	wmm := p.WidthIn * mmPerInch
 	hmm := p.HeightIn * mmPerInch
 
@@ -64,9 +71,11 @@ func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon) error {
 	ctx.SetFillColor(bg)
 	ctx.DrawPath(0, 0, canvas.Rectangle(wmm, hmm))
 
-	// Projection + crop -> canvas transform.
+	// Projection + crop -> canvas transform. The crop is the symmetric
+	// half-extents (meters) around the center; the center maps to canvas center.
 	proj := geo.NewProjector(p.Center)
-	cropX, cropY := geo.CropLimits(p.DistMeters, wmm, hmm)
+	cropX := geo.Range{Min: -p.CropHalfX, Max: p.CropHalfX}
+	cropY := geo.Range{Min: -p.CropHalfY, Max: p.CropHalfY}
 	sx := wmm / cropX.Span()
 	sy := hmm / cropY.Span()
 	toCanvas := func(lon, lat float64) (float64, float64) {
@@ -81,6 +90,9 @@ func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon) error {
 	// Layer 2: roads, grouped by highway bucket and stroked least->most important.
 	drawRoads(ctx, roads, p.Theme, toCanvas)
 
+	// Layer 2.5: GPS route overlay, above roads.
+	drawRoute(ctx, route, p, toCanvas)
+
 	// Layer 3: gradient fades, top and bottom.
 	gradientFade(ctx, theme.ParseHex(p.Theme.GradientColor), wmm, hmm, "bottom")
 	gradientFade(ctx, theme.ParseHex(p.Theme.GradientColor), wmm, hmm, "top")
@@ -89,6 +101,43 @@ func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon) error {
 	drawText(ctx, p, wmm, hmm)
 
 	return write(c, p.OutputFile, p.Format)
+}
+
+// drawRoute strokes the GPS trace as a single thick accent path above the roads.
+func drawRoute(ctx *canvas.Context, route []orb.LineString, p Params, toCanvas func(lon, lat float64) (float64, float64)) {
+	if len(route) == 0 {
+		return
+	}
+	col := p.RouteColor
+	if col == "" {
+		col = p.Theme.Route
+	}
+	if col == "" {
+		col = theme.DefaultRouteColor
+	}
+	scale := math.Min(p.WidthIn, p.HeightIn) / 12.0
+
+	path := &canvas.Path{}
+	for _, seg := range route {
+		if len(seg) < 2 {
+			continue
+		}
+		for i, pt := range seg {
+			x, y := toCanvas(pt[0], pt[1])
+			if i == 0 {
+				path.MoveTo(x, y)
+			} else {
+				path.LineTo(x, y)
+			}
+		}
+	}
+	ctx.SetStrokeColor(theme.ParseHex(col))
+	ctx.SetStrokeWidth(routeWidthPt * scale * mmPerPt)
+	ctx.SetStrokeCapper(canvas.RoundCap)
+	ctx.SetStrokeJoiner(canvas.RoundJoin)
+	ctx.SetFill(nil)
+	ctx.DrawPath(0, 0, path)
+	ctx.SetStroke(nil)
 }
 
 func fillPolys(ctx *canvas.Context, polys []orb.Polygon, col color.RGBA, toCanvas func(lon, lat float64) (float64, float64)) {

@@ -67,6 +67,42 @@ func BBoxDegrees(center Point, distMeters float64) BBox {
 	}
 }
 
+// Center returns the midpoint of the bounding box.
+func (b BBox) Center() Point {
+	return Point{Lat: (b.South + b.North) / 2, Lon: (b.West + b.East) / 2}
+}
+
+// HalfExtents projects the bbox corners around its center and returns the
+// half-width/half-height in meters (the distance from center to each edge).
+func (b BBox) HalfExtents() (halfX, halfY float64) {
+	c := b.Center()
+	p := NewProjector(c)
+	ex, _ := p.Project(c.Lat, b.East)
+	_, ny := p.Project(b.North, c.Lon)
+	return math.Abs(ex), math.Abs(ny)
+}
+
+// FitContain expands the route's half-extents (plus buffer, already applied by
+// the caller) so the final crop matches the poster aspect ratio while fully
+// containing the route — the opposite of CropLimits, which cuts inward. Returns
+// the symmetric half-width/half-height in meters.
+func FitContain(routeHalfX, routeHalfY, width, height float64) (halfX, halfY float64) {
+	if routeHalfX <= 0 && routeHalfY <= 0 {
+		routeHalfX, routeHalfY = 500, 500 // degenerate (single point): default ~1km box
+	}
+	aspect := width / height
+	if routeHalfY == 0 || routeHalfX/routeHalfY > aspect {
+		// Route is wider than the poster: keep x, expand y.
+		halfX = routeHalfX
+		halfY = routeHalfX / aspect
+	} else {
+		// Route is taller: keep y, expand x.
+		halfY = routeHalfY
+		halfX = routeHalfY * aspect
+	}
+	return halfX, halfY
+}
+
 // CropLimits computes the projected meter ranges (x, y) centered on the poster
 // point, cut inward to match the poster aspect ratio so the map fills the
 // canvas exactly. Reproduces get_crop_limits (create_map_poster.py:373-406):

@@ -13,9 +13,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/paulmach/orb"
+
 	"gomaptoposter/internal/fonts"
 	"gomaptoposter/internal/geo"
 	"gomaptoposter/internal/geocode"
+	"gomaptoposter/internal/gpx"
 	"gomaptoposter/internal/osm"
 	"gomaptoposter/internal/render"
 	"gomaptoposter/internal/theme"
@@ -39,6 +42,9 @@ type options struct {
 	displayCtry  string
 	fontFamily   string
 	format       string
+	gpx          string
+	buffer       float64
+	routeColor   string
 }
 
 func main() {
@@ -59,8 +65,10 @@ func main() {
 		return
 	}
 
-	if opts.city == "" || opts.country == "" {
-		fmt.Println("Error: --city and --country are required.")
+	// In GPX mode the trace drives the map area, so city/country are optional
+	// (used only as labels). Otherwise both are required.
+	if opts.gpx == "" && (opts.city == "" || opts.country == "") {
+		fmt.Println("Error: --city and --country are required (or pass --gpx <file>).")
 		fmt.Println()
 		printExamples()
 		os.Exit(1)
@@ -114,35 +122,69 @@ func run(opts options, themesToGen []string) error {
 		return fmt.Errorf("loading fonts: %w", err)
 	}
 
-	// Resolve center coordinates.
-	var center geo.Point
-	if opts.latitude != "" && opts.longitude != "" {
-		lat, err := parseLatLon(opts.latitude)
-		if err != nil {
-			return fmt.Errorf("parsing latitude: %w", err)
-		}
-		lon, err := parseLatLon(opts.longitude)
-		if err != nil {
-			return fmt.Errorf("parsing longitude: %w", err)
-		}
-		center = geo.Point{Lat: lat, Lon: lon}
-		fmt.Printf("✓ Coordinates: %v, %v\n", lat, lon)
-	} else {
-		center, err = geocode.GetCoordinates(opts.city, opts.country)
+	w, h := opts.width, opts.height
+
+	// Resolve the map area (center + crop half-extents) and any route overlay.
+	var (
+		center       geo.Point
+		halfX, halfY float64
+		route        []orb.LineString
+		gpxName      string
+	)
+	if opts.gpx != "" {
+		trk, err := gpx.Parse(opts.gpx)
 		if err != nil {
 			return err
 		}
+		route = trk.Segments
+		gpxName = trk.Name
+		center = trk.Bounds.Center()
+		rHalfX, rHalfY := trk.Bounds.HalfExtents()
+
+		// Buffer: explicit meters via --buffer, else 12% of the larger extent
+		// (floored at 150m) so the trace never touches the poster edge.
+		buf := opts.buffer
+		if buf <= 0 {
+			buf = math.Max(0.12*math.Max(rHalfX, rHalfY), 150)
+		}
+		rHalfX += buf
+		rHalfY += buf
+
+		halfX, halfY = geo.FitContain(rHalfX, rHalfY, w, h)
+		fmt.Printf("✓ GPX trace '%s': %d segment(s), center %.4f, %.4f, buffer %.0fm\n",
+			gpxName, len(route), center.Lat, center.Lon, buf)
+	} else {
+		if opts.latitude != "" && opts.longitude != "" {
+			lat, err := parseLatLon(opts.latitude)
+			if err != nil {
+				return fmt.Errorf("parsing latitude: %w", err)
+			}
+			lon, err := parseLatLon(opts.longitude)
+			if err != nil {
+				return fmt.Errorf("parsing longitude: %w", err)
+			}
+			center = geo.Point{Lat: lat, Lon: lon}
+			fmt.Printf("✓ Coordinates: %v, %v\n", lat, lon)
+		} else {
+			center, err = geocode.GetCoordinates(opts.city, opts.country)
+			if err != nil {
+				return err
+			}
+		}
+		// compensated_dist: fetch a wider area to survive the aspect crop
+		// (create_map_poster.py:534).
+		compensated := float64(opts.distance) * (math.Max(h, w) / math.Min(h, w)) / 4
+		cropX, cropY := geo.CropLimits(compensated, w, h)
+		halfX, halfY = cropX.Max, cropY.Max
 	}
 
-	// compensated_dist: fetch a wider area to survive the aspect crop
-	// (create_map_poster.py:534).
-	w, h := opts.width, opts.height
-	compensated := float64(opts.distance) * (math.Max(h, w) / math.Min(h, w)) / 4
+	// Fetch enough OSM data to cover the (possibly non-square) crop.
+	fetchDist := math.Max(halfX, halfY)
 
 	// Fetch OSM data once (independent of theme); cache makes reruns instant.
-	fmt.Printf("\nGenerating map for %s, %s...\n", opts.city, opts.country)
+	fmt.Printf("\nGenerating map (center %.4f, %.4f)...\n", center.Lat, center.Lon)
 	fmt.Println("Downloading street network...")
-	roads, err := osm.FetchRoads(center, compensated)
+	roads, err := osm.FetchRoads(center, fetchDist)
 	if err != nil {
 		return fmt.Errorf("failed to retrieve street network: %w", err)
 	}
@@ -150,20 +192,21 @@ func run(opts options, themesToGen []string) error {
 		return fmt.Errorf("no street network data returned")
 	}
 	fmt.Println("Downloading water features...")
-	water, err := osm.FetchWater(center, compensated)
+	water, err := osm.FetchWater(center, fetchDist)
 	if err != nil {
 		fmt.Printf("⚠ water fetch failed: %v\n", err)
 		water = nil
 	}
 	fmt.Println("Downloading parks/green spaces...")
-	parks, err := osm.FetchParks(center, compensated)
+	parks, err := osm.FetchParks(center, fetchDist)
 	if err != nil {
 		fmt.Printf("⚠ parks fetch failed: %v\n", err)
 		parks = nil
 	}
 	fmt.Println("✓ All data retrieved successfully!")
 
-	displayCity := firstNonEmpty(opts.displayCity, opts.city)
+	// Labels: explicit overrides win; in GPX mode fall back to the trace name.
+	displayCity := firstNonEmpty(opts.displayCity, opts.city, gpxName)
 	displayCtry := firstNonEmpty(opts.displayCtry, opts.countryLabel, opts.country)
 
 	for _, name := range themesToGen {
@@ -173,7 +216,7 @@ func run(opts options, themesToGen []string) error {
 		}
 		fmt.Printf("✓ Loaded theme: %s\n", th.Name)
 
-		out := outputFilename(opts.city, name, opts.format)
+		out := outputFilename(firstNonEmpty(opts.city, displayCity), name, opts.format)
 		fmt.Printf("Rendering %s...\n", out)
 
 		params := render.Params{
@@ -182,15 +225,17 @@ func run(opts options, themesToGen []string) error {
 			DisplayCity: displayCity,
 			DisplayCtry: displayCtry,
 			Center:      center,
-			DistMeters:  compensated,
+			CropHalfX:   halfX,
+			CropHalfY:   halfY,
 			WidthIn:     w,
 			HeightIn:    h,
 			Theme:       th,
 			Faces:       faces,
+			RouteColor:  opts.routeColor,
 			OutputFile:  out,
 			Format:      opts.format,
 		}
-		if err := render.Poster(params, roads, water, parks); err != nil {
+		if err := render.Poster(params, roads, water, parks, route); err != nil {
 			return fmt.Errorf("rendering %s: %w", name, err)
 		}
 		fmt.Printf("✓ Done! Poster saved as %s\n", out)
@@ -230,6 +275,8 @@ func parseArgs(args []string) (options, error) {
 		"--display-country": &opts.displayCtry, "-dC": &opts.displayCtry,
 		"--font-family": &opts.fontFamily,
 		"--format":      &opts.format, "-f": &opts.format,
+		"--gpx": &opts.gpx, "-g": &opts.gpx,
+		"--route-color": &opts.routeColor,
 	}
 	boolFlags := map[string]*bool{
 		"--all-themes": &opts.allThemes, "--All-themes": &opts.allThemes,
@@ -290,6 +337,17 @@ func parseArgs(args []string) (options, error) {
 				return opts, fmt.Errorf("invalid height %q", v)
 			}
 			opts.height = f
+			continue
+		case "--buffer":
+			v, err := nextValue(args, &i, key, inlineVal, hasInline)
+			if err != nil {
+				return opts, err
+			}
+			f, err := strconv.ParseFloat(v, 64)
+			if err != nil {
+				return opts, fmt.Errorf("invalid buffer %q", v)
+			}
+			opts.buffer = f
 			continue
 		}
 
@@ -402,11 +460,17 @@ Examples:
   gomaptoposter -c "Venice" -C "Italy" -t blueprint -d 4000
   gomaptoposter -c "Tokyo" -C "Japan" -t japanese_ink -d 15000
   gomaptoposter -c "Paris" -C "France" -t pastel_dream -d 10000
+  gomaptoposter --gpx ride.gpx -t noir
+  gomaptoposter --gpx run.gpx --display-city "Morning Run" --route-color "#00E5FF"
   gomaptoposter --list-themes
 
 Options:
-  --city, -c            City name (required)
-  --country, -C         Country name (required)
+  --city, -c            City name (required unless --gpx)
+  --country, -C         Country name (required unless --gpx)
+  --gpx, -g             GPX file: the trace defines the map area and is overlaid
+  --buffer              Margin in meters between the trace and the poster edge
+                        (default: 12% of the trace extent, min 150m)
+  --route-color         Hex color for the GPS trace (default: theme or #E63946)
   --latitude, -lat      Override latitude center point
   --longitude, -long    Override longitude center point
   --country-label       Override country text displayed on poster
