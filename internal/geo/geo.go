@@ -1,0 +1,84 @@
+// Package geo provides a pure-Go local projection (lat/lon -> meters) and the
+// crop/bbox math, replacing pyproj + get_crop_limits from the Python program.
+package geo
+
+import "math"
+
+// metersPerDegree is the approximate length of one degree of latitude in meters
+// (also used for longitude after scaling by cos(lat)).
+const metersPerDegree = 111320.0
+
+// Point is a geographic coordinate in degrees.
+type Point struct {
+	Lat float64
+	Lon float64
+}
+
+// Projector maps lat/lon to a local equirectangular plane in meters, centered
+// on a reference point. It is accurate enough at city scale and avoids
+// PROJ/cgo. This stands in for pyproj's UTM projection; visual output matches
+// for these crops.
+type Projector struct {
+	lat0 float64
+	lon0 float64
+	kx   float64 // meters per degree of longitude at lat0
+}
+
+// NewProjector returns a Projector centered on the given point.
+func NewProjector(center Point) Projector {
+	return Projector{
+		lat0: center.Lat,
+		lon0: center.Lon,
+		kx:   metersPerDegree * math.Cos(center.Lat*math.Pi/180),
+	}
+}
+
+// Project converts a lat/lon point to local meters (x east, y north).
+func (p Projector) Project(lat, lon float64) (x, y float64) {
+	x = (lon - p.lon0) * p.kx
+	y = (lat - p.lat0) * metersPerDegree
+	return x, y
+}
+
+// Range is an inclusive [Min, Max] interval in meters.
+type Range struct {
+	Min float64
+	Max float64
+}
+
+// Span returns Max - Min.
+func (r Range) Span() float64 { return r.Max - r.Min }
+
+// BBox is a geographic bounding box in degrees (south/west/north/east).
+type BBox struct {
+	South, West, North, East float64
+}
+
+// BBoxDegrees returns the lat/lon bounding box covering +/- distMeters around
+// center, used to build Overpass queries.
+func BBoxDegrees(center Point, distMeters float64) BBox {
+	dLat := distMeters / metersPerDegree
+	dLon := distMeters / (metersPerDegree * math.Cos(center.Lat*math.Pi/180))
+	return BBox{
+		South: center.Lat - dLat,
+		West:  center.Lon - dLon,
+		North: center.Lat + dLat,
+		East:  center.Lon + dLon,
+	}
+}
+
+// CropLimits computes the projected meter ranges (x, y) centered on the poster
+// point, cut inward to match the poster aspect ratio so the map fills the
+// canvas exactly. Reproduces get_crop_limits (create_map_poster.py:373-406):
+// the center projects to (0,0) in local coords.
+func CropLimits(distMeters, width, height float64) (x, y Range) {
+	aspect := width / height
+	halfX := distMeters
+	halfY := distMeters
+	if aspect > 1 { // landscape -> reduce height
+		halfY = halfX / aspect
+	} else { // portrait -> reduce width
+		halfX = halfY * aspect
+	}
+	return Range{Min: -halfX, Max: halfX}, Range{Min: -halfY, Max: halfY}
+}

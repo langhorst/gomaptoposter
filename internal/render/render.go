@@ -1,0 +1,314 @@
+// Package render draws the poster onto a tdewolff/canvas and writes it to
+// PNG/SVG/PDF, reproducing create_poster + create_gradient_fade + the
+// typography block from the Python create_map_poster.py.
+package render
+
+import (
+	"fmt"
+	"image/color"
+	"math"
+	"strings"
+
+	"github.com/paulmach/orb"
+	"github.com/tdewolff/canvas"
+	"github.com/tdewolff/canvas/renderers"
+
+	"gomaptoposter/internal/fonts"
+	"gomaptoposter/internal/geo"
+	"gomaptoposter/internal/osm"
+	"gomaptoposter/internal/theme"
+)
+
+const (
+	mmPerInch = 25.4
+	ptPerInch = 72.0
+	mmPerPt   = mmPerInch / ptPerInch // 0.352778
+	pngDPI    = 300.0
+
+	// roadWidthScale tunes stroke widths relative to matplotlib points. 1.0 is
+	// the direct point->mm mapping; nudge if roads look too thin/thick.
+	roadWidthScale = 1.0
+)
+
+// Params bundles everything Poster needs (mirrors create_poster's signature).
+type Params struct {
+	City        string
+	Country     string
+	DisplayCity string // resolved i18n/override name for the city label
+	DisplayCtry string // resolved label for the country
+	Center      geo.Point
+	DistMeters  float64 // the Python "compensated_dist"
+	WidthIn     float64
+	HeightIn    float64
+	Theme       theme.Theme
+	Faces       *fonts.Faces
+	OutputFile  string
+	Format      string // png | svg | pdf
+}
+
+// roadDrawOrder lists highway buckets from least to most important so major
+// roads are stroked last (on top), matching the visual layering intent.
+var roadDrawOrder = []string{"default", "residential", "tertiary", "secondary", "primary", "motorway"}
+
+// Poster fetches no data itself; it renders the supplied roads/water/parks.
+func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon) error {
+	wmm := p.WidthIn * mmPerInch
+	hmm := p.HeightIn * mmPerInch
+
+	c := canvas.New(wmm, hmm)
+	ctx := canvas.NewContext(c)
+
+	bg := theme.ParseHex(p.Theme.Bg)
+
+	// Layer 0: background fill.
+	ctx.SetFillColor(bg)
+	ctx.DrawPath(0, 0, canvas.Rectangle(wmm, hmm))
+
+	// Projection + crop -> canvas transform.
+	proj := geo.NewProjector(p.Center)
+	cropX, cropY := geo.CropLimits(p.DistMeters, wmm, hmm)
+	sx := wmm / cropX.Span()
+	sy := hmm / cropY.Span()
+	toCanvas := func(lon, lat float64) (float64, float64) {
+		mx, my := proj.Project(lat, lon)
+		return (mx - cropX.Min) * sx, (my - cropY.Min) * sy
+	}
+
+	// Layer 0.5 / 0.8: water then parks (filled polygons).
+	fillPolys(ctx, water, theme.ParseHex(p.Theme.Water), toCanvas)
+	fillPolys(ctx, parks, theme.ParseHex(p.Theme.Parks), toCanvas)
+
+	// Layer 2: roads, grouped by highway bucket and stroked least->most important.
+	drawRoads(ctx, roads, p.Theme, toCanvas)
+
+	// Layer 3: gradient fades, top and bottom.
+	gradientFade(ctx, theme.ParseHex(p.Theme.GradientColor), wmm, hmm, "bottom")
+	gradientFade(ctx, theme.ParseHex(p.Theme.GradientColor), wmm, hmm, "top")
+
+	// Layer 4: typography.
+	drawText(ctx, p, wmm, hmm)
+
+	return write(c, p.OutputFile, p.Format)
+}
+
+func fillPolys(ctx *canvas.Context, polys []orb.Polygon, col color.RGBA, toCanvas func(lon, lat float64) (float64, float64)) {
+	if len(polys) == 0 {
+		return
+	}
+	path := &canvas.Path{}
+	for _, poly := range polys {
+		for _, ring := range poly {
+			if len(ring) < 3 {
+				continue
+			}
+			for i, pt := range ring {
+				x, y := toCanvas(pt[0], pt[1])
+				if i == 0 {
+					path.MoveTo(x, y)
+				} else {
+					path.LineTo(x, y)
+				}
+			}
+			path.Close()
+		}
+	}
+	ctx.SetFillColor(col)
+	ctx.SetFillRule(canvas.EvenOdd) // outer + holes
+	ctx.DrawPath(0, 0, path)
+	ctx.SetFillRule(canvas.NonZero)
+}
+
+func drawRoads(ctx *canvas.Context, roads []osm.Road, th theme.Theme, toCanvas func(lon, lat float64) (float64, float64)) {
+	// Bucket roads so each color/width group is stroked in a single path.
+	type bucket struct {
+		path  *canvas.Path
+		color color.RGBA
+		width float64
+	}
+	buckets := map[string]*bucket{}
+	bucketName := func(hw string) string {
+		switch hw {
+		case "motorway", "motorway_link":
+			return "motorway"
+		case "trunk", "trunk_link", "primary", "primary_link":
+			return "primary"
+		case "secondary", "secondary_link":
+			return "secondary"
+		case "tertiary", "tertiary_link":
+			return "tertiary"
+		case "residential", "living_street", "unclassified":
+			return "residential"
+		default:
+			return "default"
+		}
+	}
+
+	for _, r := range roads {
+		if len(r.Line) < 2 {
+			continue
+		}
+		name := bucketName(r.Highway)
+		b := buckets[name]
+		if b == nil {
+			b = &bucket{
+				path:  &canvas.Path{},
+				color: theme.ParseHex(th.ColorFor(r.Highway)),
+				width: th.WidthFor(r.Highway) * mmPerPt * roadWidthScale,
+			}
+			buckets[name] = b
+		}
+		for i, pt := range r.Line {
+			x, y := toCanvas(pt[0], pt[1])
+			if i == 0 {
+				b.path.MoveTo(x, y)
+			} else {
+				b.path.LineTo(x, y)
+			}
+		}
+	}
+
+	ctx.SetStrokeCapper(canvas.RoundCap)
+	ctx.SetStrokeJoiner(canvas.RoundJoin)
+	for _, name := range roadDrawOrder {
+		b := buckets[name]
+		if b == nil {
+			continue
+		}
+		ctx.SetStrokeColor(b.color)
+		ctx.SetStrokeWidth(b.width)
+		ctx.SetFill(nil)
+		ctx.DrawPath(0, 0, b.path)
+	}
+	ctx.SetStroke(nil)
+}
+
+// gradientFade draws a bg-colored alpha fade over the bottom or top quarter of
+// the canvas, reproducing create_gradient_fade (zorder 10).
+func gradientFade(ctx *canvas.Context, col color.RGBA, w, h float64, location string) {
+	var y0, y1 float64
+	var aStart, aEnd float64 // alpha at y0 and y1
+	if location == "bottom" {
+		y0, y1 = 0, 0.25*h
+		aStart, aEnd = 1, 0 // opaque at the very bottom, fading up
+	} else {
+		y0, y1 = 0.75*h, h
+		aStart, aEnd = 0, 1 // fading up to opaque at the top
+	}
+
+	grad := canvas.NewLinearGradient(canvas.Point{X: 0, Y: y0}, canvas.Point{X: 0, Y: y1})
+	grad.Add(0, withAlphaF(col, aStart))
+	grad.Add(1, withAlphaF(col, aEnd))
+
+	ctx.SetFillGradient(grad)
+	ctx.DrawPath(0, y0, canvas.Rectangle(w, y1-y0))
+	ctx.SetFill(nil)
+}
+
+func drawText(ctx *canvas.Context, p Params, w, h float64) {
+	textCol := theme.ParseHex(p.Theme.Text)
+	scale := math.Min(p.WidthIn, p.HeightIn) / 12.0
+
+	const (
+		baseMain = 60.0
+		baseSub  = 22.0
+		baseCoo  = 14.0
+		baseAttr = 8.0
+	)
+
+	// City name: Latin -> uppercase + letter spacing; otherwise verbatim.
+	cityLabel := p.DisplayCity
+	var spacedCity string
+	if isLatinScript(cityLabel) {
+		runes := []rune(strings.ToUpper(cityLabel))
+		parts := make([]string, len(runes))
+		for i, r := range runes {
+			parts[i] = string(r)
+		}
+		spacedCity = strings.Join(parts, "  ")
+	} else {
+		spacedCity = cityLabel
+	}
+
+	// Adaptive main size for long names (heuristic from the Python code).
+	mainSize := baseMain * scale
+	if n := len([]rune(cityLabel)); n > 10 {
+		mainSize = math.Max(baseMain*scale*(10.0/float64(n)), 10*scale)
+	}
+
+	cityFace := p.Faces.Bold.Face(mainSize, textCol, canvas.FontRegular)
+	drawCentered(ctx, spacedCity, cityFace, 0.5*w, 0.14*h)
+
+	subFace := p.Faces.Light.Face(baseSub*scale, textCol, canvas.FontRegular)
+	drawCentered(ctx, strings.ToUpper(p.DisplayCtry), subFace, 0.5*w, 0.10*h)
+
+	// Decorative separator line.
+	ctx.SetStrokeColor(textCol)
+	ctx.SetStrokeWidth(1 * scale * mmPerPt)
+	ctx.SetStrokeCapper(canvas.ButtCap)
+	line := &canvas.Path{}
+	line.MoveTo(0.4*w, 0.125*h)
+	line.LineTo(0.6*w, 0.125*h)
+	ctx.SetFill(nil)
+	ctx.DrawPath(0, 0, line)
+	ctx.SetStroke(nil)
+
+	// Coordinates (alpha 0.7).
+	coordCol := withAlphaF(textCol, 0.7)
+	coordFace := p.Faces.Regular.Face(baseCoo*scale, coordCol, canvas.FontRegular)
+	drawCentered(ctx, formatCoords(p.Center), coordFace, 0.5*w, 0.07*h)
+
+	// Attribution (alpha 0.5, bottom-right).
+	attrCol := withAlphaF(textCol, 0.5)
+	attrFace := p.Faces.Light.Face(baseAttr, attrCol, canvas.FontRegular)
+	attr := canvas.NewTextLine(attrFace, "© OpenStreetMap contributors", canvas.Right)
+	ctx.DrawText(0.98*w, 0.02*h, attr)
+}
+
+func drawCentered(ctx *canvas.Context, s string, face *canvas.FontFace, x, y float64) {
+	if s == "" {
+		return
+	}
+	ctx.DrawText(x, y, canvas.NewTextLine(face, s, canvas.Center))
+}
+
+// formatCoords reproduces the coordinate string with N/S and E/W flips.
+func formatCoords(c geo.Point) string {
+	ns, ew := "N", "E"
+	lat, lon := c.Lat, c.Lon
+	if lat < 0 {
+		ns, lat = "S", -lat
+	}
+	if lon < 0 {
+		ew, lon = "W", -lon
+	}
+	return fmt.Sprintf("%.4f° %s / %.4f° %s", lat, ns, lon, ew)
+}
+
+func withAlphaF(c color.RGBA, a float64) color.RGBA {
+	if a < 0 {
+		a = 0
+	} else if a > 1 {
+		a = 1
+	}
+	// Premultiplied alpha for canvas (color.RGBA is alpha-premultiplied).
+	return color.RGBA{
+		R: uint8(float64(c.R) * a),
+		G: uint8(float64(c.G) * a),
+		B: uint8(float64(c.B) * a),
+		A: uint8(255 * a),
+	}
+}
+
+func write(c *canvas.Canvas, file, format string) error {
+	switch strings.ToLower(format) {
+	case "png":
+		// Format inferred from the .png extension; DPI passed as a render option.
+		return c.WriteFile(file, renderers.PNG(canvas.DPI(pngDPI)))
+	case "svg":
+		return c.WriteFile(file, renderers.SVG())
+	case "pdf":
+		return c.WriteFile(file, renderers.PDF())
+	default:
+		return fmt.Errorf("unsupported format: %s", format)
+	}
+}

@@ -1,0 +1,7 @@
+# Compiled binary
+/gomaptoposter
+
+# Runtime output and caches
+/posters/
+/cache/
+/fonts/cache/
