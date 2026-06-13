@@ -35,9 +35,31 @@ go build -o gomaptoposter .
 # Generate every theme for one city
 ./gomaptoposter -c "Barcelona" -C "Spain" --all-themes
 
+# Overlay a GPS route from a GPX file (the trace defines the map area)
+./gomaptoposter --gpx ride.gpx -t noir
+./gomaptoposter --gpx run.gpx --display-city "Morning Run" \
+  --display-country "France" --route-color "#00E5FF" --buffer 500
+
 # List themes
 ./gomaptoposter --list-themes
 ```
+
+## GPX route overlay
+
+Pass `--gpx <file>` to use a GPS trace as the primary input instead of a
+city/country. The map area is computed automatically from the bounding box of
+all track points, expanded by a buffer and fit to the poster's aspect ratio so
+the whole route is contained with a margin on every side. The trace is then
+overlaid as an accent line on top of the road network.
+
+- `--buffer <meters>` sets the margin between the trace and the poster edge
+  (default: 12% of the trace's larger extent, minimum 150m).
+- `--route-color <hex>` sets the trace color (default: the theme's `route`
+  color if present, otherwise `#E63946`).
+- The poster title defaults to the GPX `<name>` (or the filename); override with
+  `--display-city` / `--display-country`. Coordinates show the route center.
+
+Supports `<trk>/<trkseg>/<trkpt>` track segments and `<rte>/<rtept>` routes.
 
 ### Options
 
@@ -58,6 +80,9 @@ go build -o gomaptoposter .
 | `--display-country` | `-dC` | — | Custom country display name (i18n) |
 | `--font-family` | | Roboto | Google Fonts family (e.g. `"Noto Sans JP"`) |
 | `--format` | `-f` | `png` | Output format: `png`, `svg`, or `pdf` |
+| `--gpx` | `-g` | — | GPX file; the trace defines the map area and is overlaid |
+| `--buffer` | | auto | Margin in meters between the trace and the poster edge |
+| `--route-color` | | theme/`#E63946` | Hex color for the GPS trace |
 
 Distance guide: 4000–6000m for small/dense centers (Venice), 8000–12000m for
 focused downtowns (Paris, Barcelona), 15000–20000m for full metros (Tokyo).
@@ -73,6 +98,7 @@ Posters are written to `posters/`; downloaded OSM data is cached under `cache/`
 | Geometry types | `github.com/paulmach/orb` |
 | Geocoding | OpenStreetMap Nominatim (`internal/geocode`) |
 | Map data | Overpass API (`internal/osm`) |
+| GPS routes | GPX parsing + bounds (`internal/gpx`) |
 | Projection | Local equirectangular meters (`internal/geo`) |
 | Fonts | Embedded Roboto + Google Fonts/WOFF2 (`internal/fonts`) |
 | Themes | Embedded JSON (`internal/theme`) |
