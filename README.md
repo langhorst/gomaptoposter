@@ -38,7 +38,7 @@ go build -o gomaptoposter .
 # Overlay a GPS route from a GPX file (the trace defines the map area)
 ./gomaptoposter --gpx ride.gpx -t noir
 ./gomaptoposter --gpx run.gpx --display-city "Morning Run" \
-  --display-country "France" --route-color "#00E5FF" --buffer 500
+  --display-country "France" --route-color "#00E5FF" --route-width thick --buffer 500
 
 # List themes
 ./gomaptoposter --list-themes
@@ -56,6 +56,8 @@ overlaid as an accent line on top of the road network.
   (default: 12% of the trace's larger extent, minimum 150m).
 - `--route-color <hex>` sets the trace color (default: the theme's `route`
   color if present, otherwise `#E63946`).
+- `--route-width <preset>` sets the trace thickness: `thin`, `medium`, `thick`,
+  `xthick`, or a positive number in points (default: `medium`).
 - The poster title defaults to the GPX `<name>` (or the filename); override with
   `--display-city` / `--display-country`. Coordinates show the route center.
 
@@ -83,6 +85,7 @@ Supports `<trk>/<trkseg>/<trkpt>` track segments and `<rte>/<rtept>` routes.
 | `--gpx` | `-g` | — | GPX file; the trace defines the map area and is overlaid |
 | `--buffer` | | auto | Margin in meters between the trace and the poster edge |
 | `--route-color` | | theme/`#E63946` | Hex color for the GPS trace |
+| `--route-width` | | `medium` | Trace thickness: `thin`/`medium`/`thick`/`xthick` or a number |
 
 Distance guide: 4000–6000m for small/dense centers (Venice), 8000–12000m for
 focused downtowns (Paris, Barcelona), 15000–20000m for full metros (Tokyo).

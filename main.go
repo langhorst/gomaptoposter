@@ -45,6 +45,7 @@ type options struct {
 	gpx          string
 	buffer       float64
 	routeColor   string
+	routeWidth   string
 }
 
 func main() {
@@ -120,6 +121,12 @@ func run(opts options, themesToGen []string) error {
 	faces, err := fonts.Load(opts.fontFamily)
 	if err != nil {
 		return fmt.Errorf("loading fonts: %w", err)
+	}
+
+	// Resolve the route trace thickness (preset name or number).
+	routeWidthPt, err := render.ResolveRouteWidth(opts.routeWidth)
+	if err != nil {
+		return err
 	}
 
 	w, h := opts.width, opts.height
@@ -220,20 +227,21 @@ func run(opts options, themesToGen []string) error {
 		fmt.Printf("Rendering %s...\n", out)
 
 		params := render.Params{
-			City:        opts.city,
-			Country:     opts.country,
-			DisplayCity: displayCity,
-			DisplayCtry: displayCtry,
-			Center:      center,
-			CropHalfX:   halfX,
-			CropHalfY:   halfY,
-			WidthIn:     w,
-			HeightIn:    h,
-			Theme:       th,
-			Faces:       faces,
-			RouteColor:  opts.routeColor,
-			OutputFile:  out,
-			Format:      opts.format,
+			City:         opts.city,
+			Country:      opts.country,
+			DisplayCity:  displayCity,
+			DisplayCtry:  displayCtry,
+			Center:       center,
+			CropHalfX:    halfX,
+			CropHalfY:    halfY,
+			WidthIn:      w,
+			HeightIn:     h,
+			Theme:        th,
+			Faces:        faces,
+			RouteColor:   opts.routeColor,
+			RouteWidthPt: routeWidthPt,
+			OutputFile:   out,
+			Format:       opts.format,
 		}
 		if err := render.Poster(params, roads, water, parks, route); err != nil {
 			return fmt.Errorf("rendering %s: %w", name, err)
@@ -277,6 +285,7 @@ func parseArgs(args []string) (options, error) {
 		"--format":      &opts.format, "-f": &opts.format,
 		"--gpx": &opts.gpx, "-g": &opts.gpx,
 		"--route-color": &opts.routeColor,
+		"--route-width": &opts.routeWidth,
 	}
 	boolFlags := map[string]*bool{
 		"--all-themes": &opts.allThemes, "--All-themes": &opts.allThemes,
@@ -471,6 +480,8 @@ Options:
   --buffer              Margin in meters between the trace and the poster edge
                         (default: 12% of the trace extent, min 150m)
   --route-color         Hex color for the GPS trace (default: theme or #E63946)
+  --route-width         GPS trace thickness: thin, medium, thick, xthick, or a
+                        positive number (default: medium)
   --latitude, -lat      Override latitude center point
   --longitude, -long    Override longitude center point
   --country-label       Override country text displayed on poster

@@ -27,6 +27,36 @@ func TestIsLatinScript(t *testing.T) {
 	}
 }
 
+func TestResolveRouteWidth(t *testing.T) {
+	cases := []struct {
+		in   string
+		want float64
+		ok   bool
+	}{
+		{"", RouteWidths["medium"], true},
+		{"thin", 1.5, true},
+		{"MEDIUM", 2.4, true},
+		{"thick", 3.5, true},
+		{"xthick", 5.0, true},
+		{"4.2", 4.2, true},
+		{"0", 0, false},
+		{"-1", 0, false},
+		{"huge", 0, false},
+	}
+	for _, c := range cases {
+		got, err := ResolveRouteWidth(c.in)
+		if c.ok {
+			if err != nil {
+				t.Errorf("ResolveRouteWidth(%q) error: %v", c.in, err)
+			} else if got != c.want {
+				t.Errorf("ResolveRouteWidth(%q)=%v want %v", c.in, got, c.want)
+			}
+		} else if err == nil {
+			t.Errorf("ResolveRouteWidth(%q) expected error, got %v", c.in, got)
+		}
+	}
+}
+
 func TestFormatCoords(t *testing.T) {
 	cases := []struct {
 		p    geo.Point

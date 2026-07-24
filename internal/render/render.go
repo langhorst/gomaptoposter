@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image/color"
 	"math"
+	"strconv"
 	"strings"
 
 	"github.com/paulmach/orb"
@@ -32,25 +33,47 @@ const (
 
 // Params bundles everything Poster needs (mirrors create_poster's signature).
 type Params struct {
-	City        string
-	Country     string
-	DisplayCity string // resolved i18n/override name for the city label
-	DisplayCtry string // resolved label for the country
-	Center      geo.Point
-	CropHalfX   float64 // half-width of the crop in meters (center -> left/right edge)
-	CropHalfY   float64 // half-height of the crop in meters (center -> bottom/top edge)
-	WidthIn     float64
-	HeightIn    float64
-	Theme       theme.Theme
-	Faces       *fonts.Faces
-	RouteColor  string // hex color for the overlaid GPS trace (if any)
-	OutputFile  string
-	Format      string // png | svg | pdf
+	City         string
+	Country      string
+	DisplayCity  string // resolved i18n/override name for the city label
+	DisplayCtry  string // resolved label for the country
+	Center       geo.Point
+	CropHalfX    float64 // half-width of the crop in meters (center -> left/right edge)
+	CropHalfY    float64 // half-height of the crop in meters (center -> bottom/top edge)
+	WidthIn      float64
+	HeightIn     float64
+	Theme        theme.Theme
+	Faces        *fonts.Faces
+	RouteColor   string  // hex color for the overlaid GPS trace (if any)
+	RouteWidthPt float64 // GPS-trace stroke width in points (0 -> medium preset)
+	OutputFile   string
+	Format       string // png | svg | pdf
 }
 
-// routeWidthPt is the GPS-trace stroke width in points (scaled by poster size),
-// chosen to read as the hero line above the road network.
-const routeWidthPt = 2.4
+// RouteWidths maps named thickness presets to stroke widths in points. These
+// are the hints surfaced on the --route-width flag.
+var RouteWidths = map[string]float64{
+	"thin":   1.5,
+	"medium": 2.4,
+	"thick":  3.5,
+	"xthick": 5.0,
+}
+
+// ResolveRouteWidth converts a --route-width value to a stroke width in points.
+// It accepts a named preset (thin/medium/thick/xthick) or a positive number;
+// an empty value defaults to medium.
+func ResolveRouteWidth(s string) (float64, error) {
+	if s == "" {
+		return RouteWidths["medium"], nil
+	}
+	if w, ok := RouteWidths[strings.ToLower(s)]; ok {
+		return w, nil
+	}
+	if f, err := strconv.ParseFloat(s, 64); err == nil && f > 0 {
+		return f, nil
+	}
+	return 0, fmt.Errorf("invalid route width %q (use thin, medium, thick, xthick, or a positive number)", s)
+}
 
 // roadDrawOrder lists highway buckets from least to most important so major
 // roads are stroked last (on top), matching the visual layering intent.
@@ -116,6 +139,10 @@ func drawRoute(ctx *canvas.Context, route []orb.LineString, p Params, toCanvas f
 		col = theme.DefaultRouteColor
 	}
 	scale := math.Min(p.WidthIn, p.HeightIn) / 12.0
+	widthPt := p.RouteWidthPt
+	if widthPt <= 0 {
+		widthPt = RouteWidths["medium"]
+	}
 
 	path := &canvas.Path{}
 	for _, seg := range route {
@@ -132,7 +159,7 @@ func drawRoute(ctx *canvas.Context, route []orb.LineString, p Params, toCanvas f
 		}
 	}
 	ctx.SetStrokeColor(theme.ParseHex(col))
-	ctx.SetStrokeWidth(routeWidthPt * scale * mmPerPt)
+	ctx.SetStrokeWidth(widthPt * scale * mmPerPt)
 	ctx.SetStrokeCapper(canvas.RoundCap)
 	ctx.SetStrokeJoiner(canvas.RoundJoin)
 	ctx.SetFill(nil)
