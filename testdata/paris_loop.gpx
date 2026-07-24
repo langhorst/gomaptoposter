@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="gomaptoposter-sample" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>Paris Riverside Loop</name></metadata>
+  <trk>
+    <name>Paris Riverside Loop</name>
+    <trkseg>
+      <trkpt lat="48.8610" lon="2.3358"/>
+      <trkpt lat="48.8628" lon="2.3318"/>
+      <trkpt lat="48.8642" lon="2.3280"/>
+      <trkpt lat="48.8652" lon="2.3238"/>
+      <trkpt lat="48.8656" lon="2.3212"/>
+      <trkpt lat="48.8675" lon="2.3216"/>
+      <trkpt lat="48.8692" lon="2.3240"/>
+      <trkpt lat="48.8700" lon="2.3300"/>
+      <trkpt lat="48.8704" lon="2.3360"/>
+      <trkpt lat="48.8701" lon="2.3420"/>
+      <trkpt lat="48.8688" lon="2.3458"/>
+      <trkpt lat="48.8660" lon="2.3466"/>
+      <trkpt lat="48.8628" lon="2.3470"/>
+      <trkpt lat="48.8600" lon="2.3462"/>
+      <trkpt lat="48.8582" lon="2.3438"/>
+      <trkpt lat="48.8572" lon="2.3400"/>
+      <trkpt lat="48.8566" lon="2.3360"/>
+      <trkpt lat="48.8572" lon="2.3322"/>
+      <trkpt lat="48.8588" lon="2.3330"/>
+      <trkpt lat="48.8602" lon="2.3346"/>
+      <trkpt lat="48.8610" lon="2.3358"/>
+    </trkseg>
+  </trk>
+</gpx>
