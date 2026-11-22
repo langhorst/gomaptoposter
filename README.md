@@ -42,7 +42,18 @@ go build -o gomaptoposter .
 
 # List themes
 ./gomaptoposter --list-themes
+
+# Manage custom themes and installed fonts
+./gomaptoposter theme add --create my-theme.json
+./gomaptoposter theme export noir > noir.json
+./gomaptoposter font list --search "Roboto"
 ```
+
+Settings are loaded from the platform application-data directory by default.
+Use `--config-file` or `--config-dir` (or `GOMAPTOPOSTER_CONFIG_FILE`/
+`GOMAPTOPOSTER_CONFIG_DIR`) to select another location. Explicit CLI values
+override settings. See [THEMES.md](THEMES.md) for custom theme validation and
+the available theme fields; `config-sample.json` documents settings syntax.
 
 ## GPX route overlay
 
@@ -72,7 +83,7 @@ Supports `<trk>/<trkseg>/<trkpt>` track segments and `<rte>/<rtept>` routes.
 | `--latitude` | `-lat` | — | Override latitude center point |
 | `--longitude` | `-long` | — | Override longitude center point |
 | `--country-label` | | — | Override the country text on the poster |
-| `--theme` | `-t` | `terracotta` | Theme name |
+| `--theme` | `-t` | `terracotta` | Theme filename stem (for example, `night_run`) |
 | `--all-themes` | | | Generate posters for all themes |
 | `--distance` | `-d` | `18000` | Map radius in meters |
 | `--width` | `-W` | `12` | Image width in inches (max 20) |
@@ -82,15 +93,23 @@ Supports `<trk>/<trkseg>/<trkpt>` track segments and `<rte>/<rtept>` routes.
 | `--display-country` | `-dC` | — | Custom country display name (i18n) |
 | `--font-family` | | Roboto | Google Fonts family (e.g. `"Noto Sans JP"`) |
 | `--format` | `-f` | `png` | Output format: `png`, `svg`, or `pdf` |
+| `--output-dir` | | `posters` | Existing writable directory for generated files |
 | `--gpx` | `-g` | — | GPX file; the trace defines the map area and is overlaid |
 | `--buffer` | | auto | Margin in meters between the trace and the poster edge |
 | `--route-color` | | theme/`#E63946` | Hex color for the GPS trace |
 | `--route-width` | | `medium` | Trace thickness: `thin`/`medium`/`thick`/`xthick` or a number |
+| `--config-file` | | — | Settings JSON file; CLI values override loaded settings |
+| `--config-dir` | | — | Settings directory containing `config.json` |
+| `--save-settings` | | | Save effective settings as two-space JSON |
+| `--create` | | | Allow creation of explicitly selected settings/theme paths |
+| `--themes-dir` | | — | Additional custom theme directory |
+| `--theme-location` | | — | Restrict lookup to `cli`, `settings`, `current`, `os`, or `default` |
 
 Distance guide: 4000–6000m for small/dense centers (Venice), 8000–12000m for
 focused downtowns (Paris, Barcelona), 15000–20000m for full metros (Tokyo).
 
-Posters are written to `posters/`; downloaded OSM data is cached under `cache/`
+Posters are written to `posters/` by default; use `--output-dir` to select an
+existing writable directory. Downloaded OSM data is cached under `cache/`
 (override with `$CACHE_DIR`), and downloaded Google Fonts under `fonts/cache/`.
 
 ## Architecture

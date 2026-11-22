@@ -72,3 +72,13 @@ func TestParseArgsInvalidFormat(t *testing.T) {
 		t.Error("expected error for invalid format")
 	}
 }
+
+func TestParseArgsFeatureFlags(t *testing.T) {
+	opts, err := parseArgs([]string{"--output-dir", "out", "--config-dir", "cfg", "--themes-dir", "themes", "--theme-location", "cli", "--save-settings", "--create"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opts.outputDir != "out" || opts.configDir != "cfg" || opts.themesDir != "themes" || opts.themeLocation != "cli" || !opts.saveSettings || !opts.createPaths {
+		t.Fatalf("unexpected feature options: %#v", opts)
+	}
+}

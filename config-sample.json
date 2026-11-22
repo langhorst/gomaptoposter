@@ -1,0 +1,28 @@
+{
+  // City lookup inputs. Use `gpx` instead of city/country for a route poster.
+  "city": "Paris",
+  "country": "France",
+  "latitude": "",
+  "longitude": "",
+  "country_label": "",
+
+  // Theme and rendering defaults.
+  "theme": "terracotta",
+  "all_themes": false,
+  "distance": 18000,
+  "width": 12,
+  "height": 16,
+  "format": "png",
+  "output_dir": "posters",
+
+  // Typography and display labels.
+  "display_city": "",
+  "display_country": "",
+  "font_family": "Roboto",
+
+  // Optional GPX route overlay.
+  "gpx": "",
+  "buffer": 0,
+  "route_color": "",
+  "route_width": "medium"
+}
