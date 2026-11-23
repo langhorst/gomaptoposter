@@ -204,6 +204,12 @@ func run(opts options, themesToGen []string) error {
 		fmt.Printf("⚠ water fetch failed: %v\n", err)
 		water = nil
 	}
+	fmt.Println("Downloading rivers...")
+	rivers, err := osm.FetchRivers(center, fetchDist)
+	if err != nil {
+		fmt.Printf("⚠ river fetch failed: %v\n", err)
+		rivers = nil
+	}
 	fmt.Println("Downloading parks/green spaces...")
 	parks, err := osm.FetchParks(center, fetchDist)
 	if err != nil {
@@ -243,7 +249,7 @@ func run(opts options, themesToGen []string) error {
 			OutputFile:   out,
 			Format:       opts.format,
 		}
-		if err := render.Poster(params, roads, water, parks, route); err != nil {
+		if err := render.Poster(params, roads, water, parks, rivers, route); err != nil {
 			return fmt.Errorf("rendering %s: %w", name, err)
 		}
 		fmt.Printf("✓ Done! Poster saved as %s\n", out)

@@ -79,9 +79,9 @@ func ResolveRouteWidth(s string) (float64, error) {
 // roads are stroked last (on top), matching the visual layering intent.
 var roadDrawOrder = []string{"default", "residential", "tertiary", "secondary", "primary", "motorway"}
 
-// Poster renders the supplied roads/water/parks plus an optional GPS route
-// (route may be nil). It fetches no data itself.
-func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon, route []orb.LineString) error {
+// Poster renders the supplied roads/water/parks/rivers plus an optional GPS
+// route (route may be nil). It fetches no data itself.
+func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon, rivers, route []orb.LineString) error {
 	wmm := p.WidthIn * mmPerInch
 	hmm := p.HeightIn * mmPerInch
 
@@ -109,6 +109,7 @@ func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon, route []orb.
 	// Layer 0.5 / 0.8: water then parks (filled polygons).
 	fillPolys(ctx, water, theme.ParseHex(p.Theme.Water), toCanvas)
 	fillPolys(ctx, parks, theme.ParseHex(p.Theme.Parks), toCanvas)
+	drawRivers(ctx, rivers, theme.ParseHex(p.Theme.Water), toCanvas)
 
 	// Layer 2: roads, grouped by highway bucket and stroked least->most important.
 	drawRoads(ctx, roads, p.Theme, toCanvas)
@@ -124,6 +125,34 @@ func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon, route []orb.
 	drawText(ctx, p, wmm, hmm)
 
 	return write(c, p.OutputFile, p.Format)
+}
+
+// drawRivers strokes single-line OSM rivers beneath the road network.
+func drawRivers(ctx *canvas.Context, rivers []orb.LineString, col color.RGBA, toCanvas func(lon, lat float64) (float64, float64)) {
+	if len(rivers) == 0 {
+		return
+	}
+	path := &canvas.Path{}
+	for _, river := range rivers {
+		if len(river) < 2 {
+			continue
+		}
+		for i, pt := range river {
+			x, y := toCanvas(pt[0], pt[1])
+			if i == 0 {
+				path.MoveTo(x, y)
+			} else {
+				path.LineTo(x, y)
+			}
+		}
+	}
+	ctx.SetStrokeColor(col)
+	ctx.SetStrokeWidth(1.5 * mmPerPt)
+	ctx.SetStrokeCapper(canvas.RoundCap)
+	ctx.SetStrokeJoiner(canvas.RoundJoin)
+	ctx.SetFill(nil)
+	ctx.DrawPath(0, 0, path)
+	ctx.SetStroke(nil)
 }
 
 // drawRoute strokes the GPS trace as a single thick accent path above the roads.

@@ -1,7 +1,8 @@
 // Package osm fetches roads, water, and parks from the OpenStreetMap Overpass
 // API, replacing OSMnx's graph_from_point / features_from_point. Road ways are
 // returned as polylines tagged by highway type; water/parks are returned as
-// assembled polygons (closed ways and multipolygon relations).
+// assembled polygons (closed ways and multipolygon relations), and single-line
+// rivers are returned as line strings.
 package osm
 
 import (
@@ -182,13 +183,7 @@ func FetchRoads(center geo.Point, distMeters float64) ([]Road, error) {
 // FetchWater returns water polygons (natural water/bay/strait, riverbank).
 func FetchWater(center geo.Point, distMeters float64) ([]orb.Polygon, error) {
 	bbox := bboxStr(geo.BBoxDegrees(center, distMeters))
-	query := fmt.Sprintf(
-		"[out:json][timeout:120];("+
-			"way[\"natural\"~\"^(water|bay|strait)$\"](%[1]s);"+
-			"relation[\"natural\"~\"^(water|bay|strait)$\"](%[1]s);"+
-			"way[\"waterway\"=\"riverbank\"](%[1]s);"+
-			"relation[\"waterway\"=\"riverbank\"](%[1]s);"+
-			");out geom;", bbox)
+	query := waterQuery(bbox)
 	resp, err := fetch(cacheKey("water", center, distMeters), query)
 	if err != nil {
 		return nil, err
@@ -196,21 +191,60 @@ func FetchWater(center geo.Point, distMeters float64) ([]orb.Polygon, error) {
 	return polygonsFrom(resp), nil
 }
 
+// FetchRivers returns rivers mapped as single-line waterway ways.
+func FetchRivers(center geo.Point, distMeters float64) ([]orb.LineString, error) {
+	bbox := bboxStr(geo.BBoxDegrees(center, distMeters))
+	query := riverQuery(bbox)
+	resp, err := fetch(cacheKey("rivers", center, distMeters), query)
+	if err != nil {
+		return nil, err
+	}
+	return riverLinesFrom(resp), nil
+}
+
 // FetchParks returns park/green-space polygons (leisure park, landuse grass).
 func FetchParks(center geo.Point, distMeters float64) ([]orb.Polygon, error) {
 	bbox := bboxStr(geo.BBoxDegrees(center, distMeters))
-	query := fmt.Sprintf(
-		"[out:json][timeout:120];("+
-			"way[\"leisure\"=\"park\"](%[1]s);"+
-			"relation[\"leisure\"=\"park\"](%[1]s);"+
-			"way[\"landuse\"=\"grass\"](%[1]s);"+
-			"relation[\"landuse\"=\"grass\"](%[1]s);"+
-			");out geom;", bbox)
+	query := parksQuery(bbox)
 	resp, err := fetch(cacheKey("parks", center, distMeters), query)
 	if err != nil {
 		return nil, err
 	}
 	return polygonsFrom(resp), nil
+}
+
+func waterQuery(bbox string) string {
+	return fmt.Sprintf(
+		"[out:json][timeout:120];("+
+			"way[\"natural\"~\"^(water|bay|strait)$\"](%s);"+
+			"relation[\"natural\"~\"^(water|bay|strait)$\"](%s);"+
+			"way[\"waterway\"~\"^(riverbank|river|stream|canal|ditch|drain)$\"](%s);"+
+			"relation[\"waterway\"~\"^(riverbank|river|stream|canal|ditch|drain)$\"](%s);"+
+			"way[\"water\"~\"^(river|stream|drain|canal|ditch)$\"](%s);"+
+			"relation[\"water\"~\"^(river|stream|drain|canal|ditch)$\"](%s);"+
+			");out geom;", bbox, bbox, bbox, bbox, bbox, bbox)
+}
+
+func riverQuery(bbox string) string {
+	return fmt.Sprintf(
+		"[out:json][timeout:120];("+
+			"way[\"waterway\"~\"^(river|stream|canal|ditch|drain)$\"](%s);"+
+			"relation[\"waterway\"~\"^(river|stream|canal|ditch|drain)$\"](%s);"+
+			"way[\"water\"~\"^(river|stream|drain|canal|ditch)$\"](%s);"+
+			"relation[\"water\"~\"^(river|stream|drain|canal|ditch)$\"](%s);"+
+			");out geom;", bbox, bbox, bbox, bbox)
+}
+
+func parksQuery(bbox string) string {
+	return fmt.Sprintf(
+		"[out:json][timeout:120];("+
+			"way[\"leisure\"=\"park\"](%s);"+
+			"relation[\"leisure\"=\"park\"](%s);"+
+			"way[\"landuse\"~\"^(grass|cemetery|village_green|vineyard|orchard|plant_nursery|meadow|nature_reserve|garden|farmland)$\"](%s);"+
+			"relation[\"landuse\"~\"^(grass|cemetery|village_green|vineyard|orchard|plant_nursery|meadow|nature_reserve|garden|farmland)$\"](%s);"+
+			"way[\"natural\"~\"^(fell|grassland|wood|heath|scrub)$\"](%s);"+
+			"relation[\"natural\"~\"^(fell|grassland|wood|heath|scrub)$\"](%s);"+
+			");out geom;", bbox, bbox, bbox, bbox, bbox, bbox)
 }
 
 func toLineString(pts []llPoint) orb.LineString {
@@ -219,6 +253,28 @@ func toLineString(pts []llPoint) orb.LineString {
 		ls[i] = orb.Point{p.Lon, p.Lat}
 	}
 	return ls
+}
+
+func riverLinesFrom(resp *overpassResponse) []orb.LineString {
+	var rivers []orb.LineString
+	for _, e := range resp.Elements {
+		if e.Type != "way" || len(e.Geometry) < 2 {
+			continue
+		}
+		if !isRiverFeature(e.Tags) {
+			continue
+		}
+		rivers = append(rivers, toLineString(e.Geometry))
+	}
+	return rivers
+}
+
+var riverFeatureValues = map[string]bool{
+	"river": true, "stream": true, "drain": true, "canal": true, "ditch": true,
+}
+
+func isRiverFeature(tags map[string]string) bool {
+	return riverFeatureValues[tags["waterway"]] || riverFeatureValues[tags["water"]]
 }
 
 // polygonsFrom converts Overpass elements to polygons: closed ways become
