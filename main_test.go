@@ -59,11 +59,56 @@ func TestParseArgsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseArgs: %v", err)
 	}
-	if opts.theme != "terracotta" || opts.distance != 18000 || opts.width != 12 || opts.height != 16 || opts.format != "png" {
+	if opts.theme != "terracotta" || opts.distance != 18000 || opts.width != 12 || opts.height != 16 || opts.format != "png" || opts.quality != 300 {
 		t.Errorf("defaults wrong: %+v", opts)
 	}
 	if opts.city != "Paris" || opts.country != "France" {
 		t.Errorf("inline = values wrong: %+v", opts)
+	}
+}
+
+func TestParseArgsQualityValues(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want float64
+	}{
+		{name: "long", args: []string{"--quality", "low"}, want: 150},
+		{name: "standard", args: []string{"--quality", "standard"}, want: 300},
+		{name: "short", args: []string{"-q", "high"}, want: 600},
+		{name: "inline", args: []string{"--quality=ultra"}, want: 900},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			opts, err := parseArgs(tt.args)
+			if err != nil {
+				t.Fatalf("parseArgs(%v): %v", tt.args, err)
+			}
+			if opts.quality != tt.want {
+				t.Errorf("quality = %v, want %v", opts.quality, tt.want)
+			}
+		})
+	}
+}
+
+func TestSettingsFromOptionsPreservesQuality(t *testing.T) {
+	opts := options{quality: 600}
+	settings := settingsFromOptions(opts)
+	if settings.Quality != opts.quality {
+		t.Errorf("settings quality = %v, want %v", settings.Quality, opts.quality)
+	}
+}
+
+func TestParseArgsInvalidQuality(t *testing.T) {
+	for _, args := range [][]string{
+		{"--quality", "veryhigh"}, // not part of the documented interface
+		{"--quality", "lossless"},
+		{"--quality"},
+	} {
+		if _, err := parseArgs(args); err == nil {
+			t.Errorf("parseArgs(%v) expected an error", args)
+		}
 	}
 }
 

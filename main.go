@@ -55,11 +55,19 @@ type options struct {
 	saveSettings  bool
 	themesDir     string
 	themeLocation string
+	quality       float64
 }
 
 type action struct {
 	kind, subcommand string
 	args             []string
+}
+
+var qualityValues = map[string]float64{
+	"low":      150,
+	"standard": 300,
+	"high":     600,
+	"ultra":    900,
 }
 
 func main() {
@@ -313,6 +321,7 @@ func run(opts options, themesToGen []theme.Ref) error {
 			CropHalfY:    halfY,
 			WidthIn:      w,
 			HeightIn:     h,
+			Quality:      opts.quality,
 			Theme:        th,
 			Faces:        faces,
 			RouteColor:   opts.routeColor,
@@ -353,6 +362,7 @@ func parseArgsMeta(args []string) (options, map[string]bool, error) {
 		width:    12,
 		height:   16,
 		format:   "png",
+		quality:  300,
 	}
 	explicit := map[string]bool{}
 
@@ -442,6 +452,17 @@ func parseArgsMeta(args []string) (options, map[string]bool, error) {
 			}
 			opts.height = f
 			continue
+		case "--quality", "-q":
+			v, err := nextValue(args, &i, key, inlineVal, hasInline)
+			if err != nil {
+				return opts, explicit, err
+			}
+			if qual, ok := qualityValues[v]; ok {
+				opts.quality = qual
+			} else {
+				return opts, explicit, fmt.Errorf("invalid quality %s", v)
+			}
+			continue
 		case "--buffer":
 			v, err := nextValue(args, &i, key, inlineVal, hasInline)
 			if err != nil {
@@ -524,6 +545,10 @@ func applySettings(o *options, s config.Settings, explicit map[string]bool) {
 	if !flagSet(explicit, "--height", "-H") && s.Height != 0 {
 		o.height = s.Height
 	}
+	if !flagSet(explicit, "--quality", "-q") && s.Quality != 0 {
+		o.quality = s.Quality
+	}
+
 	if !flagSet(explicit, "--display-city", "-dc") {
 		o.displayCity = s.DisplayCity
 	}
@@ -554,7 +579,28 @@ func applySettings(o *options, s config.Settings, explicit map[string]bool) {
 }
 
 func settingsFromOptions(o options) config.Settings {
-	return config.Settings{City: o.city, Country: o.country, Latitude: o.latitude, Longitude: o.longitude, CountryLabel: o.countryLabel, Theme: o.theme, AllThemes: o.allThemes, Distance: o.distance, Width: o.width, Height: o.height, DisplayCity: o.displayCity, DisplayCtry: o.displayCtry, FontFamily: o.fontFamily, Format: o.format, GPX: o.gpx, Buffer: o.buffer, RouteColor: o.routeColor, RouteWidth: o.routeWidth, OutputDir: o.outputDir}
+	return config.Settings{
+		City:         o.city,
+		Country:      o.country,
+		Latitude:     o.latitude,
+		Longitude:    o.longitude,
+		CountryLabel: o.countryLabel,
+		Theme:        o.theme,
+		AllThemes:    o.allThemes,
+		Distance:     o.distance,
+		Width:        o.width,
+		Height:       o.height,
+		Quality:      o.quality,
+		DisplayCity:  o.displayCity,
+		DisplayCtry:  o.displayCtry,
+		FontFamily:   o.fontFamily,
+		Format:       o.format,
+		GPX:          o.gpx,
+		Buffer:       o.buffer,
+		RouteColor:   o.routeColor,
+		RouteWidth:   o.routeWidth,
+		OutputDir:    o.outputDir,
+	}
 }
 
 func makeResolver(o options, settingsPath, dataDir string) theme.Resolver {
@@ -973,6 +1019,7 @@ Options:
   --distance, -d        Map radius in meters (default: 18000)
   --width, -W           Image width in inches (default: 12, max: 20)
   --height, -H          Image height in inches (default: 16, max: 20)
+  --quality, -q         Image Quality for PNG (low: 150 dpi, standard: 300 dpi (default), high: 600 dpi, ultra: 900 dpi)
   --list-themes         List all available themes
   --display-city, -dc   Custom display name for city (i18n)
   --display-country, -dC Custom display name for country (i18n)

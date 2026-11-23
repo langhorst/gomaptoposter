@@ -24,6 +24,7 @@ type Settings struct {
 	Distance     int     `json:"distance,omitempty"`
 	Width        float64 `json:"width,omitempty"`
 	Height       float64 `json:"height,omitempty"`
+	Quality      float64 `json:"quality,omitempty"`
 	DisplayCity  string  `json:"display_city,omitempty"`
 	DisplayCtry  string  `json:"display_country,omitempty"`
 	FontFamily   string  `json:"font_family,omitempty"`

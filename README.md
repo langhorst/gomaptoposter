@@ -88,6 +88,7 @@ Supports `<trk>/<trkseg>/<trkpt>` track segments and `<rte>/<rtept>` routes.
 | `--distance` | `-d` | `18000` | Map radius in meters |
 | `--width` | `-W` | `12` | Image width in inches (max 20) |
 | `--height` | `-H` | `16` | Image height in inches (max 20) |
+| `--quality` | `-q` | `standard` | Image Quality for PNG (low: 150 dpi, standard: 300 dpi (default), high: 600 dpi, ultra: 900 dpi) |
 | `--list-themes` | | | List all available themes |
 | `--display-city` | `-dc` | — | Custom city display name (i18n) |
 | `--display-country` | `-dC` | — | Custom country display name (i18n) |
@@ -111,6 +112,9 @@ focused downtowns (Paris, Barcelona), 15000–20000m for full metros (Tokyo).
 Posters are written to `posters/` by default; use `--output-dir` to select an
 existing writable directory. Downloaded OSM data is cached under `cache/`
 (override with `$CACHE_DIR`), and downloaded Google Fonts under `fonts/cache/`.
+
+Quality doesn't actually set the DPI to that value.  It's still 72 dpi but the 
+number of pixels are increased appropriately.
 
 ## Architecture
 
