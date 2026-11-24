@@ -6,6 +6,7 @@ require (
 	github.com/paulmach/orb v0.13.0
 	github.com/tdewolff/canvas v0.0.0-20260508100355-63a7228e682d
 	github.com/tdewolff/font v0.0.0-20260424075104-b5eeb1e23189
+	github.com/unstablebuild/fontinfo v0.2.0
 )
 
 require (

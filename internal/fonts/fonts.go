@@ -11,12 +11,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/tdewolff/canvas"
 	tdfont "github.com/tdewolff/font"
+	"github.com/unstablebuild/fontinfo"
 
 	"gomaptoposter/assets"
 )
@@ -26,6 +28,12 @@ type Faces struct {
 	Bold    *canvas.FontFamily
 	Regular *canvas.FontFamily
 	Light   *canvas.FontFamily
+}
+
+// LocalFont describes a usable installed font file.
+type LocalFont struct {
+	Family string
+	Path   string
 }
 
 const (
@@ -38,6 +46,21 @@ const (
 // falling back to Roboto on any failure (mirrors load_fonts).
 func Load(family string) (*Faces, error) {
 	if family != "" && !strings.EqualFold(family, "roboto") {
+		matches, err := FindLocal(family)
+		if err != nil {
+			return nil, err
+		}
+		if len(matches) > 1 {
+			var names []string
+			for _, m := range matches {
+				names = append(names, fmt.Sprintf("%s (%s)", m.Family, m.Path))
+			}
+			return nil, fmt.Errorf("font %q is ambiguous; matches:\n  %s", family, strings.Join(names, "\n  "))
+		}
+		if len(matches) == 1 {
+			fmt.Printf("✓ Using local font: %s\n", matches[0].Path)
+			return loadLocal(matches[0])
+		}
 		fmt.Printf("Loading Google Font: %s\n", family)
 		if f, err := downloadGoogleFont(family); err == nil {
 			fmt.Printf("✓ Font '%s' loaded successfully\n", family)
@@ -47,6 +70,73 @@ func Load(family string) (*Faces, error) {
 		}
 	}
 	return loadRoboto()
+}
+
+// ListLocal returns installed fonts whose files can be decoded by the renderer.
+func ListLocal() ([]LocalFont, error) {
+	fonts, err := fontinfo.List()
+	if err != nil {
+		return nil, err
+	}
+	result := make([]LocalFont, 0, len(fonts))
+	seen := map[string]bool{}
+	for _, f := range fonts {
+		key := f.Family + "\x00" + f.Path
+		if seen[key] {
+			continue
+		}
+		b, err := os.ReadFile(f.Path)
+		if err != nil {
+			continue
+		}
+		if _, err := tdfont.ToSFNT(b); err != nil {
+			continue
+		}
+		seen[key] = true
+		result = append(result, LocalFont{Family: f.Family, Path: f.Path})
+	}
+	sort.Slice(result, func(i, j int) bool {
+		if strings.EqualFold(result[i].Family, result[j].Family) {
+			return result[i].Path < result[j].Path
+		}
+		return strings.ToLower(result[i].Family) < strings.ToLower(result[j].Family)
+	})
+	return result, nil
+}
+
+// FindLocal finds usable local fonts, preferring exact family matches and then
+// matching the query against family names and filenames.
+func FindLocal(query string) ([]LocalFont, error) {
+	all, err := ListLocal()
+	if err != nil {
+		return nil, err
+	}
+	var exact, partial []LocalFont
+	for _, f := range all {
+		if strings.EqualFold(f.Family, query) {
+			exact = append(exact, f)
+			continue
+		}
+		if strings.Contains(strings.ToLower(f.Family), strings.ToLower(query)) || strings.Contains(strings.ToLower(filepath.Base(f.Path)), strings.ToLower(query)) {
+			partial = append(partial, f)
+		}
+	}
+	if len(exact) > 0 {
+		return exact, nil
+	}
+	return partial, nil
+}
+
+func loadLocal(font LocalFont) (*Faces, error) {
+	b, err := os.ReadFile(font.Path)
+	if err != nil {
+		return nil, err
+	}
+	f, err := familyFromBytes(font.Family, b)
+	if err != nil {
+		return nil, err
+	}
+	return &Faces{Bold: f, Regular: f, Light: f}, nil
 }
 
 func loadRoboto() (*Faces, error) {

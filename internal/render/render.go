@@ -24,7 +24,6 @@ const (
 	mmPerInch = 25.4
 	ptPerInch = 72.0
 	mmPerPt   = mmPerInch / ptPerInch // 0.352778
-	pngDPI    = 300.0
 
 	// roadWidthScale tunes stroke widths relative to matplotlib points. 1.0 is
 	// the direct point->mm mapping; nudge if roads look too thin/thick.
@@ -42,6 +41,7 @@ type Params struct {
 	CropHalfY    float64 // half-height of the crop in meters (center -> bottom/top edge)
 	WidthIn      float64
 	HeightIn     float64
+	Quality      float64
 	Theme        theme.Theme
 	Faces        *fonts.Faces
 	RouteColor   string  // hex color for the overlaid GPS trace (if any)
@@ -123,7 +123,7 @@ func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon, route []orb.
 	// Layer 4: typography.
 	drawText(ctx, p, wmm, hmm)
 
-	return write(c, p.OutputFile, p.Format)
+	return write(c, p.OutputFile, p.Format, p.Quality)
 }
 
 // drawRoute strokes the GPS trace as a single thick accent path above the roads.
@@ -375,11 +375,12 @@ func withAlphaF(c color.RGBA, a float64) color.RGBA {
 	}
 }
 
-func write(c *canvas.Canvas, file, format string) error {
+func write(c *canvas.Canvas, file, format string, dpi float64) error {
 	switch strings.ToLower(format) {
 	case "png":
 		// Format inferred from the .png extension; DPI passed as a render option.
-		return c.WriteFile(file, renderers.PNG(canvas.DPI(pngDPI)))
+		fmt.Printf("I: %v: m: %v\n", dpi, canvas.DPI(dpi))
+		return c.WriteFile(file, renderers.PNG(canvas.DPI(dpi)))
 	case "svg":
 		return c.WriteFile(file, renderers.SVG())
 	case "pdf":
