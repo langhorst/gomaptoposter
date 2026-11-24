@@ -37,9 +37,18 @@ var excludedHighways = map[string]bool{
 	"razed":        true,
 }
 
+// excludedRailways
+var excludedRailways = map[string]bool{}
+
 // Road is a single street polyline with its OSM highway classification.
 type Road struct {
 	Highway string
+	Line    orb.LineString // points are (lon, lat)
+}
+
+// Rail is a single street polyline with its OSM highway classification.
+type Rail struct {
+	Railway string
 	Line    orb.LineString // points are (lon, lat)
 }
 
@@ -178,6 +187,34 @@ func FetchRoads(center geo.Point, distMeters float64) ([]Road, error) {
 		roads = append(roads, Road{Highway: hw, Line: toLineString(e.Geometry)})
 	}
 	return roads, nil
+}
+
+// FetchRails returns rails polylines within distMeters of center, excluding
+// nothing at the moment, but has ability to exclude them
+func FetchRails(center geo.Point, distMeters float64) ([]Rail, error) {
+	bbox := bboxStr(geo.BBoxDegrees(center, distMeters))
+	query := fmt.Sprintf("[out:json][timeout:120];way[\"railway\"](%s);out geom;", bbox)
+
+	resp, err := fetch(cacheKey("rails", center, distMeters), query)
+	if err != nil {
+		return nil, err
+	}
+
+	var rails []Rail
+	for _, e := range resp.Elements {
+		if e.Type != "way" || len(e.Geometry) < 2 {
+			continue
+		}
+		rw := e.Tags["railway"]
+		if rw == "" || excludedRailways[rw] {
+			continue
+		}
+		if e.Tags["area"] == "yes" {
+			continue
+		}
+		rails = append(rails, Rail{Railway: rw, Line: toLineString(e.Geometry)})
+	}
+	return rails, nil
 }
 
 // FetchWater returns water polygons (natural water/bay/strait, riverbank).

@@ -216,6 +216,16 @@ func run(opts options, themesToGen []string) error {
 		fmt.Printf("⚠ parks fetch failed: %v\n", err)
 		parks = nil
 	}
+	fmt.Println("Downloading rails...")
+	rails, err := osm.FetchRails(center, fetchDist)
+	if err != nil {
+		fmt.Printf("⚠ rails fetch failed: %v\n", err)
+		rails = nil
+	}
+	if len(rails) == 0 {
+		fmt.Println(" no rails data returned")
+	}
+
 	fmt.Println("✓ All data retrieved successfully!")
 
 	// Labels: explicit overrides win; in GPX mode fall back to the trace name.
@@ -249,7 +259,7 @@ func run(opts options, themesToGen []string) error {
 			OutputFile:   out,
 			Format:       opts.format,
 		}
-		if err := render.Poster(params, roads, water, parks, rivers, route); err != nil {
+		if err := render.Poster(params, roads, water, parks, rivers, rails, route); err != nil {
 			return fmt.Errorf("rendering %s: %w", name, err)
 		}
 		fmt.Printf("✓ Done! Poster saved as %s\n", out)

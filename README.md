@@ -2,7 +2,7 @@
 
 A Go port of [maptoposter](https://github.com/originalankur/maptoposter): generate beautiful, minimalist city
 map posters for any city in the world. It geocodes a city, downloads
-OpenStreetMap roads/water/parks, applies a color theme, and renders a
+OpenStreetMap roads/rails/water/parks, applies a color theme, and renders a
 poster-ready image to PNG, SVG, or PDF.t 
 
 This is a faithful re-implementation of the Python `create_map_poster.py`

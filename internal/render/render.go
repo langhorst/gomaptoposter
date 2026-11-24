@@ -29,6 +29,7 @@ const (
 	// roadWidthScale tunes stroke widths relative to matplotlib points. 1.0 is
 	// the direct point->mm mapping; nudge if roads look too thin/thick.
 	roadWidthScale = 1.0
+	railWidthScale = 1.25
 )
 
 // Params bundles everything Poster needs (mirrors create_poster's signature).
@@ -79,9 +80,13 @@ func ResolveRouteWidth(s string) (float64, error) {
 // roads are stroked last (on top), matching the visual layering intent.
 var roadDrawOrder = []string{"default", "residential", "tertiary", "secondary", "primary", "motorway"}
 
+// railsDrawOrder lists railway buckets from least to most important so major
+// rails are stroked last (on top), matching the visual layering intent.
+var railDrawOrder = []string{"default", "subway", "funicular", "tram", "miniature", "monorail", "narrow_gauge", "light_rail", "rail"}
+
 // Poster renders the supplied roads/water/parks/rivers plus an optional GPS
 // route (route may be nil). It fetches no data itself.
-func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon, rivers, route []orb.LineString) error {
+func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon, rivers []orb.LineString, rails []osm.Rail, route []orb.LineString) error {
 	wmm := p.WidthIn * mmPerInch
 	hmm := p.HeightIn * mmPerInch
 
@@ -113,6 +118,9 @@ func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon, rivers, rout
 
 	// Layer 2: roads, grouped by highway bucket and stroked least->most important.
 	drawRoads(ctx, roads, p.Theme, toCanvas)
+
+	// Layer 2.2: roads, grouped by highway bucket and stroked least->most important.
+	drawRails(ctx, rails, p.Theme, toCanvas)
 
 	// Layer 2.5: GPS route overlay, above roads.
 	drawRoute(ctx, route, p, toCanvas)
@@ -257,8 +265,8 @@ func drawRoads(ctx *canvas.Context, roads []osm.Road, th theme.Theme, toCanvas f
 		if b == nil {
 			b = &bucket{
 				path:  &canvas.Path{},
-				color: theme.ParseHex(th.ColorFor(r.Highway)),
-				width: th.WidthFor(r.Highway) * mmPerPt * roadWidthScale,
+				color: theme.ParseHex(th.ColorForRoad(r.Highway)),
+				width: th.WidthForRoad(r.Highway) * mmPerPt * roadWidthScale,
 			}
 			buckets[name] = b
 		}
@@ -275,6 +283,70 @@ func drawRoads(ctx *canvas.Context, roads []osm.Road, th theme.Theme, toCanvas f
 	ctx.SetStrokeCapper(canvas.RoundCap)
 	ctx.SetStrokeJoiner(canvas.RoundJoin)
 	for _, name := range roadDrawOrder {
+		b := buckets[name]
+		if b == nil {
+			continue
+		}
+		ctx.SetStrokeColor(b.color)
+		ctx.SetStrokeWidth(b.width)
+		ctx.SetFill(nil)
+		ctx.DrawPath(0, 0, b.path)
+	}
+	ctx.SetStroke(nil)
+}
+
+func drawRails(ctx *canvas.Context, rails []osm.Rail, th theme.Theme, toCanvas func(lon, lat float64) (float64, float64)) {
+	// Bucket rails so each color/width group is stroked in a single path.
+	type bucket struct {
+		path  *canvas.Path
+		color color.RGBA
+		width float64
+	}
+	buckets := map[string]*bucket{}
+	bucketName := func(rw string) string {
+		switch rw {
+		case "rail", "light_rail", "narrow_gauge", "monorail":
+			return "rail"
+		case "subway":
+			return "subway"
+		case "tram":
+			return "tram"
+		case "minature":
+			return "minature"
+		case "funicular":
+			return "funicular"
+		default:
+			return "default"
+		}
+	}
+
+	for _, r := range rails {
+		if len(r.Line) < 2 {
+			continue
+		}
+		name := bucketName(r.Railway)
+		b := buckets[name]
+		if b == nil {
+			b = &bucket{
+				path:  &canvas.Path{},
+				color: theme.ParseHex(th.ColorForRail(r.Railway)),
+				width: th.WidthForRail(r.Railway) * mmPerPt * railWidthScale,
+			}
+			buckets[name] = b
+		}
+		for i, pt := range r.Line {
+			x, y := toCanvas(pt[0], pt[1])
+			if i == 0 {
+				b.path.MoveTo(x, y)
+			} else {
+				b.path.LineTo(x, y)
+			}
+		}
+	}
+
+	ctx.SetStrokeCapper(canvas.RoundCap)
+	ctx.SetStrokeJoiner(canvas.RoundJoin)
+	for _, name := range railDrawOrder {
 		b := buckets[name]
 		if b == nil {
 			continue

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestColorAndWidthHierarchy(t *testing.T) {
+func TestColorAndWidthRoadHierarchy(t *testing.T) {
 	th, err := Get("terracotta")
 	if err != nil {
 		t.Fatalf("Get: %v", err)
@@ -28,11 +28,44 @@ func TestColorAndWidthHierarchy(t *testing.T) {
 		{"", th.RoadResidential, 0.4},
 	}
 	for _, c := range cases {
-		if got := th.ColorFor(c.highway); got != c.color {
-			t.Errorf("ColorFor(%q)=%q want %q", c.highway, got, c.color)
+		if got := th.ColorForRoad(c.highway); got != c.color {
+			t.Errorf("ColorForRoad(%q)=%q want %q", c.highway, got, c.color)
 		}
-		if got := th.WidthFor(c.highway); got != c.width {
-			t.Errorf("WidthFor(%q)=%v want %v", c.highway, got, c.width)
+		if got := th.WidthForRoad(c.highway); got != c.width {
+			t.Errorf("WidthForRoad(%q)=%v want %v", c.highway, got, c.width)
+		}
+	}
+}
+
+func TestColorAndWidthRailHierarchy(t *testing.T) {
+	th, err := Get("terracotta")
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	cases := []struct {
+		railway string
+		color   string
+		width   float64
+	}{
+		{"rail", th.RailDefault, 1.4},
+		{"light_rail", th.RailDefault, 1.4},
+		{"narrow_gauge", th.RailDefault, 1.4},
+		{"monorail", th.RailDefault, 1.4},
+		{"subway", th.RailDefault, 1.2},
+		{"tram", th.RailDefault, 0.8},
+		{"minature", th.RailDefault, 0.6},
+		{"funicular", th.RailDefault, 1.2},
+		{"default", th.RailDefault, 1.0},
+
+		// Missing railway maps to "unclassified" (Python get default) -> residential.
+		{"", th.RailDefault, 1.0},
+	}
+	for _, c := range cases {
+		if got := th.ColorForRail(c.railway); got != c.color {
+			t.Errorf("ColorForRail(%q)=%q want %q", c.railway, got, c.color)
+		}
+		if got := th.WidthForRail(c.railway); got != c.width {
+			t.Errorf("WidthForRail(%q)=%v want %v", c.railway, got, c.width)
 		}
 	}
 }
