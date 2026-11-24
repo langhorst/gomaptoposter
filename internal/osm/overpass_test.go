@@ -46,6 +46,53 @@ func TestRoadFilter(t *testing.T) {
 	}
 }
 
+const riversFixture = `{"elements":[
+  {"type":"way","tags":{"waterway":"river"},"geometry":[{"lat":0,"lon":0},{"lat":0,"lon":1}]},
+  {"type":"way","tags":{"waterway":"stream"},"geometry":[{"lat":0,"lon":0},{"lat":0,"lon":1}]},
+  {"type":"way","tags":{"waterway":"drain"},"geometry":[{"lat":0,"lon":0},{"lat":0,"lon":1}]},
+  {"type":"way","tags":{"waterway":"canal"},"geometry":[{"lat":0,"lon":0},{"lat":0,"lon":1}]},
+  {"type":"way","tags":{"waterway":"ditch"},"geometry":[{"lat":0,"lon":0},{"lat":0,"lon":1}]},
+  {"type":"way","tags":{"water":"river"},"geometry":[{"lat":0,"lon":0},{"lat":0,"lon":1}]},
+  {"type":"way","tags":{"waterway":"lake"},"geometry":[{"lat":0,"lon":0},{"lat":0,"lon":1}]},
+  {"type":"way","tags":{"highway":"residential"},"geometry":[{"lat":0,"lon":0},{"lat":0,"lon":1}]},
+  {"type":"way","tags":{"waterway":"river"},"geometry":[{"lat":0,"lon":0}]},
+  {"type":"relation","tags":{"waterway":"river"},"members":[]}
+]}`
+
+func TestRiverLines(t *testing.T) {
+	var resp overpassResponse
+	if err := json.Unmarshal([]byte(riversFixture), &resp); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	rivers := riverLinesFrom(&resp)
+	if len(rivers) != 6 {
+		t.Fatalf("expected six river-like lines, got %d", len(rivers))
+	}
+	if got := rivers[0]; len(got) != 2 || got[0][0] != 0 || got[0][1] != 0 || got[1][0] != 1 || got[1][1] != 0 {
+		t.Errorf("unexpected river geometry: %v", got)
+	}
+}
+
+func TestFeatureQueries(t *testing.T) {
+	bbox := "1.000000,2.000000,3.000000,4.000000"
+	tests := []struct {
+		name  string
+		query string
+		want  string
+	}{
+		{"water", waterQuery(bbox), `[out:json][timeout:120];(way["natural"~"^(water|bay|strait)$"](1.000000,2.000000,3.000000,4.000000);relation["natural"~"^(water|bay|strait)$"](1.000000,2.000000,3.000000,4.000000);way["waterway"~"^(riverbank|river|stream|canal|ditch|drain)$"](1.000000,2.000000,3.000000,4.000000);relation["waterway"~"^(riverbank|river|stream|canal|ditch|drain)$"](1.000000,2.000000,3.000000,4.000000);way["water"~"^(river|stream|drain|canal|ditch)$"](1.000000,2.000000,3.000000,4.000000);relation["water"~"^(river|stream|drain|canal|ditch)$"](1.000000,2.000000,3.000000,4.000000););out geom;`},
+		{"rivers", riverQuery(bbox), `[out:json][timeout:120];(way["waterway"~"^(river|stream|canal|ditch|drain)$"](1.000000,2.000000,3.000000,4.000000);relation["waterway"~"^(river|stream|canal|ditch|drain)$"](1.000000,2.000000,3.000000,4.000000);way["water"~"^(river|stream|drain|canal|ditch)$"](1.000000,2.000000,3.000000,4.000000);relation["water"~"^(river|stream|drain|canal|ditch)$"](1.000000,2.000000,3.000000,4.000000););out geom;`},
+		{"parks", parksQuery(bbox), `[out:json][timeout:120];(way["leisure"="park"](1.000000,2.000000,3.000000,4.000000);relation["leisure"="park"](1.000000,2.000000,3.000000,4.000000);way["landuse"~"^(grass|cemetery|village_green|vineyard|orchard|plant_nursery|meadow|nature_reserve|garden|farmland)$"](1.000000,2.000000,3.000000,4.000000);relation["landuse"~"^(grass|cemetery|village_green|vineyard|orchard|plant_nursery|meadow|nature_reserve|garden|farmland)$"](1.000000,2.000000,3.000000,4.000000);way["natural"~"^(fell|grassland|wood|heath|scrub)$"](1.000000,2.000000,3.000000,4.000000);relation["natural"~"^(fell|grassland|wood|heath|scrub)$"](1.000000,2.000000,3.000000,4.000000););out geom;`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.query != tc.want {
+				t.Errorf("query = %q\nwant  %q", tc.query, tc.want)
+			}
+		})
+	}
+}
+
 // A multipolygon relation: one outer square built from two open ways, plus an
 // inner square hole built from one closed way.
 const relFixture = `{"elements":[
