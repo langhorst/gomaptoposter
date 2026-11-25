@@ -21,6 +21,7 @@ import (
 	"gomaptoposter/internal/geo"
 	"gomaptoposter/internal/geocode"
 	"gomaptoposter/internal/gpx"
+	"gomaptoposter/internal/mark"
 	"gomaptoposter/internal/osm"
 	"gomaptoposter/internal/render"
 	"gomaptoposter/internal/theme"
@@ -56,6 +57,8 @@ type options struct {
 	themesDir     string
 	themeLocation string
 	quality       float64
+	marksFile     string
+	marks         []mark.Mark
 }
 
 type action struct {
@@ -196,10 +199,41 @@ func main() {
 }
 
 func run(opts options, themesToGen []theme.Ref) error {
+	fileMarks := []mark.Mark(nil)
+	var err error
+	if opts.marksFile != "" {
+		fileMarks, err = mark.LoadCSV(opts.marksFile)
+		if err != nil {
+			return err
+		}
+	}
+	marks := mark.Combine(opts.marks, fileMarks)
+	themes := make([]theme.Theme, len(themesToGen))
+	for i, ref := range themesToGen {
+		themes[i] = ref.Theme
+	}
+	if err := render.ValidateMarks(marks, themes); err != nil {
+		return err
+	}
+
 	// Resolve fonts (Roboto or a Google Fonts family).
 	faces, err := fonts.Load(opts.fontFamily)
 	if err != nil {
 		return fmt.Errorf("loading fonts: %w", err)
+	}
+	markFaces := map[string]*fonts.Faces{}
+	for _, m := range marks {
+		if m.NameFont == "" {
+			continue
+		}
+		if _, ok := markFaces[m.NameFont]; ok {
+			continue
+		}
+		loaded, err := fonts.LoadStrict(m.NameFont)
+		if err != nil {
+			return fmt.Errorf("loading mark font %q: %w", m.NameFont, err)
+		}
+		markFaces[m.NameFont] = loaded
 	}
 
 	// Resolve the route trace thickness (preset name or number).
@@ -338,6 +372,8 @@ func run(opts options, themesToGen []theme.Ref) error {
 			WidthIn:      w,
 			HeightIn:     h,
 			Quality:      opts.quality,
+			Marks:        marks,
+			MarkFaces:    markFaces,
 			Theme:        th,
 			Faces:        faces,
 			RouteColor:   opts.routeColor,
@@ -402,6 +438,7 @@ func parseArgsMeta(args []string) (options, map[string]bool, error) {
 		"--config-dir":     &opts.configDir,
 		"--themes-dir":     &opts.themesDir,
 		"--theme-location": &opts.themeLocation,
+		"--marks-file":     &opts.marksFile,
 	}
 	boolFlags := map[string]*bool{
 		"--all-themes": &opts.allThemes, "--All-themes": &opts.allThemes,
@@ -435,6 +472,20 @@ func parseArgsMeta(args []string) (options, map[string]bool, error) {
 		}
 
 		switch key {
+		case "--mark":
+			start := i + 1
+			for i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+				i++
+			}
+			if i < start {
+				return opts, explicit, fmt.Errorf("flag --mark requires coordinates or center")
+			}
+			m, err := mark.ParseCLI(args[start : i+1])
+			if err != nil {
+				return opts, explicit, err
+			}
+			opts.marks = append(opts.marks, m)
+			continue
 		case "--distance", "-d":
 			v, err := nextValue(args, &i, key, inlineVal, hasInline)
 			if err != nil {
@@ -1022,6 +1073,8 @@ Options:
   --city, -c            City name (required unless --gpx)
   --country, -C         Country name (required unless --gpx)
   --gpx, -g             GPX file: the trace defines the map area and is overlaid
+  --mark                Add a map mark (repeatable)
+  --marks-file          CSV file of map marks
   --buffer              Margin in meters between the trace and the poster edge
                         (default: 12% of the trace extent, min 150m)
   --route-color         Hex color for the GPS trace (default: theme or #E63946)

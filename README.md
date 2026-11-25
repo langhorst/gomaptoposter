@@ -74,6 +74,56 @@ overlaid as an accent line on top of the road network.
 
 Supports `<trk>/<trkseg>/<trkpt>` track segments and `<rte>/<rtept>` routes.
 
+## Map marks
+
+Add one or more GPS marks with repeatable `--mark` arguments. The first argument
+is `lat,long` (or `center`); optional comma-bearing groups configure the symbol
+and label:
+
+```text
+--mark lat,long
+--mark lat,long "Name"
+--mark lat,long symbol,color,size "Name"
+--mark lat,long "Name" position,color,font,size
+```
+
+For example:
+
+```sh
+./gomaptoposter -c Paris -C France \
+  --mark 48.8584,2.2945 star,,14 "Eiffel Tower" topright,,Roboto,12
+./gomaptoposter -c Paris -C France --mark center dot, "Paris center"
+```
+
+Optional groups are identified by their commas; empty fields use defaults. A
+coordinate-only mark draws only its symbol. The default symbol is `dot`, the
+default label position is `bottom`, symbol size is `10`, and label size is `12`.
+Use `none` as the position, or omit the name, to suppress label text. Supported
+positions are `left`, `right`, `top`, `bottom`, `topleft`, `topright`,
+`bottomleft`, `bottomright`, and `none`.
+
+Colors can be hexadecimal values or theme field names such as
+`road_motorway`. Mark-specific fonts use the same sources as poster fonts and
+are rendered bold. A symbol that falls off the page is ignored. Labels are
+measured and moved to the opposite or cross-side placement when their requested
+position would be clipped.
+
+Marks can also be loaded from a CSV file:
+
+```sh
+./gomaptoposter -c Paris -C France --marks-file marks.csv
+```
+
+The file must use this exact header:
+
+```text
+latitude,longitude,symbol,symbol_color,symbol_size,name,position,name_color,name_font,name_size
+```
+
+Latitude and longitude are required except for one optional row named `center`
+with blank coordinates. Inline marks and CSV marks can be combined. Marks are
+transient command inputs and are not saved in `config.json`.
+
 ### Options
 
 | Flag | Short | Default | Description |
@@ -96,6 +146,8 @@ Supports `<trk>/<trkseg>/<trkpt>` track segments and `<rte>/<rtept>` routes.
 | `--format` | `-f` | `png` | Output format: `png`, `svg`, or `pdf` |
 | `--output-dir` | | `posters` | Existing writable directory for generated files |
 | `--gpx` | `-g` | — | GPX file; the trace defines the map area and is overlaid |
+| `--mark` | | — | Add a repeatable GPS mark |
+| `--marks-file` | | — | Load marks from a CSV file |
 | `--buffer` | | auto | Margin in meters between the trace and the poster edge |
 | `--route-color` | | theme/`#E63946` | Hex color for the GPS trace |
 | `--route-width` | | `medium` | Trace thickness: `thin`/`medium`/`thick`/`xthick` or a number |

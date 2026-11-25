@@ -28,6 +28,7 @@ type Faces struct {
 	Bold    *canvas.FontFamily
 	Regular *canvas.FontFamily
 	Light   *canvas.FontFamily
+	Symbols *canvas.FontFamily
 }
 
 // LocalFont describes a usable installed font file.
@@ -70,6 +71,30 @@ func Load(family string) (*Faces, error) {
 		}
 	}
 	return loadRoboto()
+}
+
+// LoadStrict resolves a requested font without silently falling back to
+// Roboto. It is used for mark-specific fonts, where an unavailable request
+// should fail generation rather than change the poster unexpectedly.
+func LoadStrict(family string) (*Faces, error) {
+	if family == "" || strings.EqualFold(family, "roboto") {
+		return loadRoboto()
+	}
+	matches, err := FindLocal(family)
+	if err != nil {
+		return nil, err
+	}
+	if len(matches) > 1 {
+		var names []string
+		for _, m := range matches {
+			names = append(names, fmt.Sprintf("%s (%s)", m.Family, m.Path))
+		}
+		return nil, fmt.Errorf("font %q is ambiguous; matches:\n  %s", family, strings.Join(names, "\n  "))
+	}
+	if len(matches) == 1 {
+		return loadLocal(matches[0])
+	}
+	return downloadGoogleFont(family)
 }
 
 // ListLocal returns installed fonts whose files can be decoded by the renderer.
@@ -136,7 +161,11 @@ func loadLocal(font LocalFont) (*Faces, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Faces{Bold: f, Regular: f, Light: f}, nil
+	symbols, err := loadSymbols()
+	if err != nil {
+		return nil, err
+	}
+	return &Faces{Bold: f, Regular: f, Light: f, Symbols: symbols}, nil
 }
 
 func loadRoboto() (*Faces, error) {
@@ -152,7 +181,15 @@ func loadRoboto() (*Faces, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Faces{Bold: bold, Regular: regular, Light: light}, nil
+	symbols, err := loadSymbols()
+	if err != nil {
+		return nil, err
+	}
+	return &Faces{Bold: bold, Regular: regular, Light: light, Symbols: symbols}, nil
+}
+
+func loadSymbols() (*canvas.FontFamily, error) {
+	return familyFromEmbedded("Noto Sans Symbols 2", "fonts/NotoSansSymbols2-Regular.ttf")
 }
 
 func familyFromEmbedded(name, path string) (*canvas.FontFamily, error) {
@@ -257,7 +294,11 @@ func downloadGoogleFont(family string) (*Faces, error) {
 	if families["light"] == nil {
 		families["light"] = families["regular"]
 	}
-	return &Faces{Bold: families["bold"], Regular: families["regular"], Light: families["light"]}, nil
+	symbols, err := loadSymbols()
+	if err != nil {
+		return nil, err
+	}
+	return &Faces{Bold: families["bold"], Regular: families["regular"], Light: families["light"], Symbols: symbols}, nil
 }
 
 // loadCachedFamily loads previously downloaded weights from the fonts cache,
@@ -287,7 +328,11 @@ func loadCachedFamily(safe string) (*Faces, bool) {
 	if light == nil {
 		light = regular
 	}
-	return &Faces{Bold: bold, Regular: regular, Light: light}, true
+	symbols, err := loadSymbols()
+	if err != nil {
+		return nil, false
+	}
+	return &Faces{Bold: bold, Regular: regular, Light: light, Symbols: symbols}, true
 }
 
 func fetchGoogleCSS(family string, weights []int) (string, error) {

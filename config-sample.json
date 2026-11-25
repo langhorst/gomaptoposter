@@ -21,6 +21,7 @@
   "font_family": "Roboto",
 
   // Optional GPX route overlay.
+  // Map marks are transient CLI inputs; use --mark or --marks-file.
   "gpx": "",
   "buffer": 0,
   "route_color": "",

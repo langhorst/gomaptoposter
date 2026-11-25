@@ -109,3 +109,24 @@ func TestParseHex(t *testing.T) {
 		}
 	}
 }
+
+func TestMarkColorFields(t *testing.T) {
+	th, err := Get("terracotta")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := th.MarkDefaultColor(); got != th.Text {
+		t.Errorf("MarkDefaultColor() = %q, want text color %q", got, th.Text)
+	}
+	th.MarkDefault = "#123456"
+	if got := th.MarkDefaultColor(); got != th.MarkDefault {
+		t.Errorf("MarkDefaultColor() = %q, want %q", got, th.MarkDefault)
+	}
+	if got, ok := th.ColorField("road_motorway"); !ok || got != th.RoadMotorway {
+		t.Errorf("ColorField(road_motorway) = %q, %v", got, ok)
+	}
+	if _, ok := th.ColorField("missing"); ok {
+		errorf := "ColorField(missing) unexpectedly succeeded"
+		t.Error(errorf)
+	}
+}

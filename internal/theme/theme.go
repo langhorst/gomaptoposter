@@ -32,6 +32,7 @@ type Theme struct {
 	RoadResidential string `json:"road_residential"`
 	RoadDefault     string `json:"road_default"`
 	RailDefault     string `json:"rail_default"`
+	MarkDefault     string `json:"mark_default"`
 	// Route is an optional accent color for an overlaid GPS trace. Themes that
 	// omit it fall back to DefaultRouteColor.
 	Route string `json:"route"`
@@ -141,6 +142,48 @@ func (t Theme) ColorForRail(rail string) string {
 	} else {
 		return t.RoadMotorway
 	}
+}
+
+// ColorField returns a named theme color for mark configuration.
+func (t Theme) ColorField(name string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "bg":
+		return t.Bg, t.Bg != ""
+	case "text":
+		return t.Text, t.Text != ""
+	case "gradient_color":
+		return t.GradientColor, t.GradientColor != ""
+	case "water":
+		return t.Water, t.Water != ""
+	case "parks":
+		return t.Parks, t.Parks != ""
+	case "road_motorway":
+		return t.RoadMotorway, t.RoadMotorway != ""
+	case "road_primary":
+		return t.RoadPrimary, t.RoadPrimary != ""
+	case "road_secondary":
+		return t.RoadSecondary, t.RoadSecondary != ""
+	case "road_tertiary":
+		return t.RoadTertiary, t.RoadTertiary != ""
+	case "road_residential":
+		return t.RoadResidential, t.RoadResidential != ""
+	case "road_default":
+		return t.RoadDefault, t.RoadDefault != ""
+	case "rail_default":
+		return t.RailDefault, t.RailDefault != ""
+	case "mark_default":
+		return t.MarkDefault, t.MarkDefault != ""
+	default:
+		return "", false
+	}
+}
+
+// MarkDefaultColor returns mark_default when present, otherwise text.
+func (t Theme) MarkDefaultColor() string {
+	if t.MarkDefault != "" {
+		return t.MarkDefault
+	}
+	return t.Text
 }
 
 // WidthFor returns the matplotlib line width (in points) for a road's highway

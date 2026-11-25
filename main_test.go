@@ -127,3 +127,17 @@ func TestParseArgsFeatureFlags(t *testing.T) {
 		t.Fatalf("unexpected feature options: %#v", opts)
 	}
 }
+
+func TestParseArgsMarks(t *testing.T) {
+	opts, err := parseArgs([]string{
+		"--mark", "40.7,-74.0", "heart,", "Eiffel", "right,",
+		"--mark", "center", "star,", "Center", "top,",
+		"--marks-file", "marks.csv",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(opts.marks) != 2 || opts.marks[0].Name != "Eiffel" || !opts.marks[1].Center || opts.marksFile != "marks.csv" {
+		t.Fatalf("unexpected marks options: %#v", opts)
+	}
+}
