@@ -80,7 +80,11 @@ func drawMarks(ctx *canvas.Context, p Params, w, h, sx, sy float64, toCanvas fun
 			symbolFamily = faceSet.Bold
 		}
 		symbolFace := symbolFamily.Face(m.SymbolSize, resolveMarkColor(m.SymbolColor, p.Theme), canvas.FontRegular)
-		symbolText := canvas.NewTextLine(symbolFace, mark.Symbols[m.Symbol], canvas.Center)
+		symbol, err := mark.Lookup(m.Symbol)
+		if err != nil {
+			continue
+		}
+		symbolText := canvas.NewTextLine(symbolFace, symbol.Glyph, canvas.Center)
 		symbolBounds := symbolText.Bounds().Translate(x, y)
 		if intersects(symbolBounds, page) {
 			ctx.DrawText(x, y, symbolText)

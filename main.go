@@ -5,6 +5,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -78,7 +79,7 @@ func main() {
 		printExamples()
 		return
 	}
-	if len(os.Args) >= 3 && (os.Args[1] == "theme" || os.Args[1] == "font") {
+	if len(os.Args) >= 3 && (os.Args[1] == "theme" || os.Args[1] == "font" || os.Args[1] == "mark") {
 		if err := runAction(action{kind: os.Args[1], subcommand: os.Args[2], args: os.Args[3:]}); err != nil {
 			fmt.Printf("Error: %v\n", err)
 			os.Exit(1)
@@ -726,6 +727,11 @@ func runAction(a action) error {
 			fmt.Printf("%s\t%s\n", f.Family, f.Path)
 		}
 		return nil
+	case "mark":
+		if a.subcommand != "list" {
+			return fmt.Errorf("unknown mark command %q", a.subcommand)
+		}
+		return listMarks(a.args)
 	case "theme":
 		switch a.subcommand {
 		case "add":
@@ -737,6 +743,84 @@ func runAction(a action) error {
 		}
 	default:
 		return fmt.Errorf("unknown command %q", a.kind)
+	}
+}
+
+func listMarks(args []string) error {
+	filters := mark.SearchFilters{}
+	format := "table"
+	for i := 0; i < len(args); i++ {
+		if i+1 >= len(args) {
+			return fmt.Errorf("mark list option %s requires a value", args[i])
+		}
+		value := args[i+1]
+		switch args[i] {
+		case "--search":
+			filters.Search = value
+		case "--name":
+			filters.Name = value
+		case "--description":
+			filters.Description = value
+		case "--argument":
+			filters.Argument = value
+		case "--group":
+			filters.Group = value
+		case "--format":
+			format = strings.ToLower(value)
+			if format != "table" && format != "csv" && format != "markdown" {
+				return fmt.Errorf("invalid mark list format %q (choose table, csv, or markdown)", value)
+			}
+		default:
+			return fmt.Errorf("unknown mark list argument %q", args[i])
+		}
+		i++
+	}
+	items, err := mark.Search(filters)
+	if err != nil {
+		return err
+	}
+	return writeMarkList(items, format)
+}
+
+func writeMarkList(items []mark.Symbol, format string) error {
+	fields := []string{"name", "symbol", "description", "argument", "alt argument", "group", "spaced_name", "decimal", "unicode_number"}
+	values := func(s mark.Symbol) []string {
+		return []string{s.Name, s.Glyph, s.Description, s.Argument, s.AltArgument, strings.Join(s.Groups, ", "), s.SpacedName, s.Decimal, s.UnicodeNumber}
+	}
+	switch format {
+	case "csv":
+		w := csv.NewWriter(os.Stdout)
+		if err := w.Write(fields); err != nil {
+			return err
+		}
+		for _, item := range items {
+			if err := w.Write(values(item)); err != nil {
+				return err
+			}
+		}
+		w.Flush()
+		return w.Error()
+	case "markdown":
+		fmt.Println("| " + strings.Join(fields, " | ") + " |")
+		separator := make([]string, len(fields))
+		for i := range separator {
+			separator[i] = "---"
+		}
+		fmt.Println("| " + strings.Join(separator, " | ") + " |")
+		for _, item := range items {
+			row := values(item)
+			for i := range row {
+				row[i] = strings.ReplaceAll(row[i], "|", "\\|")
+			}
+			fmt.Println("| " + strings.Join(row, " | ") + " |")
+		}
+		return nil
+	default:
+		fmt.Printf("%-28s %-4s %-28s %-28s %-24s %s\n", "argument", "mark", "name", "alt argument", "group", "description")
+		for _, item := range items {
+			fmt.Printf("%-28s %-4s %-28s %-28s %-24s %s\n", item.Argument, item.Glyph, item.Name, item.AltArgument, strings.Join(item.Groups, ","), item.Description)
+		}
+		return nil
 	}
 }
 
@@ -1068,6 +1152,7 @@ Examples:
   gomaptoposter theme add --create custom-theme.json
   gomaptoposter theme export noir
   gomaptoposter font list --search "Roboto"
+  gomaptoposter mark list --search arrow
 
 Options:
   --city, -c            City name (required unless --gpx)
@@ -1106,6 +1191,8 @@ Actions:
   theme add <file-or-directory> [--themes-dir DIR] [--overwrite]
   theme export <name> [--output FILE] [--theme-location SOURCE]
   font list [--search TEXT]
+  mark list [--search TEXT] [--name TEXT] [--description TEXT]
+             [--argument TEXT] [--group TEXT] [--format table|csv|markdown]
 
 Distance guide:
   4000-6000m   Small/dense cities (Venice, Amsterdam old center)

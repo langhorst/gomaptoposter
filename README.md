@@ -43,6 +43,9 @@ go build -o gomaptoposter .
 # List themes
 ./gomaptoposter --list-themes
 
+# Search mark symbols
+./gomaptoposter mark list --search arrow
+
 # Manage custom themes and installed fonts
 ./gomaptoposter theme add --create my-theme.json
 ./gomaptoposter theme export noir > noir.json
@@ -123,6 +126,20 @@ latitude,longitude,symbol,symbol_color,symbol_size,name,position,name_color,name
 Latitude and longitude are required except for one optional row named `center`
 with blank coordinates. Inline marks and CSV marks can be combined. Marks are
 transient command inputs and are not saved in `config.json`.
+
+The complete symbol catalog can be searched with `mark list`:
+
+```sh
+./gomaptoposter mark list
+./gomaptoposter mark list --search transportation
+./gomaptoposter mark list --group warning --format markdown
+./gomaptoposter mark list --argument heart --format csv
+```
+
+Searches are case-insensitive substring matches. `--search` checks the name,
+description, argument, alternate argument, and groups. `--name`,
+`--description`, `--argument`, and `--group` can be combined; `--argument`
+checks both argument fields.
 
 ### Options
 

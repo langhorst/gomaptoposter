@@ -5,8 +5,7 @@ package assets
 
 import "embed"
 
-// FS holds the embedded theme JSONs (themes/*.json) and Roboto TTFs
-// (fonts/*.ttf).
+// FS holds embedded themes, fonts, and the mark symbol catalog.
 //
-//go:embed themes/*.json fonts/*.ttf
+//go:embed themes/*.json fonts/*.ttf marks/*.csv
 var FS embed.FS

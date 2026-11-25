@@ -82,3 +82,48 @@ func TestCombineOrderAndCenterOverride(t *testing.T) {
 		t.Fatalf("Combine names = %v, want %v", names, want)
 	}
 }
+
+func TestEmbeddedSymbolRegistryAndSearch(t *testing.T) {
+	r, err := Registry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.all) != 317 {
+		t.Fatalf("embedded symbol count = %d, want 317", len(r.all))
+	}
+	dot, err := Lookup("dot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dot.Argument != "circle-bullet" || dot.Glyph != "•" {
+		t.Fatalf("dot lookup = %#v, want circle-bullet bullet", dot)
+	}
+	byAlt, err := Lookup("&")
+	if err != nil || byAlt.Argument != "ampersand" {
+		t.Fatalf("alternate lookup = %#v, %v", byAlt, err)
+	}
+	items, err := Search(SearchFilters{Search: "arrow"})
+	if err != nil || len(items) == 0 {
+		t.Fatalf("arrow search = %d items, %v", len(items), err)
+	}
+	for _, item := range items {
+		if !containsFold(item.Name, "arrow") && !containsFold(item.Description, "arrow") && !containsFold(item.Argument, "arrow") && !containsFold(item.AltArgument, "arrow") && !containsFold(stringsJoin(item.Groups), "arrow") {
+			t.Errorf("arrow search returned non-matching item %#v", item)
+		}
+	}
+	items, err = Search(SearchFilters{Argument: "heart"})
+	if err != nil || len(items) == 0 {
+		t.Fatalf("heart argument search returned no items: %v", err)
+	}
+}
+
+func stringsJoin(values []string) string {
+	result := ""
+	for i, value := range values {
+		if i > 0 {
+			result += ","
+		}
+		result += value
+	}
+	return result
+}
