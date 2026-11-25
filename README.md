@@ -202,6 +202,7 @@ number of pixels are increased appropriately.
 ### Symbols for Marks
 
 * Stored in [./assets/marks/symbols.csv](./assets/marks/symbols.csv)
+  * Table view of [symbols](./SYMBOLS.md)
 * List can be modified (symbols added, removed) and will be available after next build
 * Existing Columns:
   * name: Mostly from `glyphname` from **Noto Fonts Symbols**
@@ -216,6 +217,9 @@ number of pixels are increased appropriately.
 * Original sources of info:
   * [Noto Fonts Symbols](https://github.com/notofonts/symbols.git)
   * [Noto Sans Unicode Characters](http://zuga.net/articles/unicode-all-characters-supported-by-the-font-noto-sans/)
+* Symbols do not look the same in the lists as they do when they are added to the poster
+  * The poster uses the Noto Sans Symbols2 font, while the display will depend on how it's viewed.
+
 
 ## Notes on fidelity
 
