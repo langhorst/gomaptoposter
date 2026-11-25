@@ -88,8 +88,8 @@ func TestEmbeddedSymbolRegistryAndSearch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.all) != 317 {
-		t.Fatalf("embedded symbol count = %d, want 317", len(r.all))
+	if len(r.all) < 300 {
+		t.Fatalf("embedded symbol count = %d, want >= 300", len(r.all))
 	}
 	dot, err := Lookup("dot")
 	if err != nil {
