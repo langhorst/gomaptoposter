@@ -199,6 +199,24 @@ number of pixels are increased appropriately.
 | Themes | Embedded JSON (`internal/theme`) |
 | Rendering | Layers, gradients, typography (`internal/render`) |
 
+### Symbols for Marks
+
+* Stored in [./assets/marks/symbols.csv](./assets/marks/symbols.csv)
+* List can be modified (symbols added, removed) and will be available after next build
+* Existing Columns:
+  * name: Mostly from `glyphname` from **Noto Fonts Symbols**
+  * Symbol: The symbol
+  * Description: One person's standardized description for symbol 
+  * Argument: Typically based on Description column
+  * Alt Argument: Alternative argument, typically shorter, sometimes references original name
+  * Group: Category to group symbols together for more easily locating the correct symbol
+  * spaced_name: Add spaces between parts of the `glyphname` (not used)
+  * Decimal: Unicode decimal (from **Noto Sans Unicode Characters**)
+  * unicode_number: Unicode number (From **Noto Fonts Symbols**)
+* Original sources of info:
+  * [Noto Fonts Symbols](https://github.com/notofonts/symbols.git)
+  * [Noto Sans Unicode Characters](http://zuga.net/articles/unicode-all-characters-supported-by-the-font-noto-sans/)
+
 ## Notes on fidelity
 
 The renderer works in physical units (mm/points), matching matplotlib's model,
