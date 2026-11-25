@@ -1,319 +1,319 @@
 name,Symbol,Description,Argument,Alt Argument,Group,spaced_name,Decimal,unicode_number
-airplane,✈,Airplane,airplane,,"Icon, transportation, airplane, right",airplane,,9992
-northeastPointingAirplane,🛪,Airplane Flying,airplane-flying,,"Icon, transportation, airplane",northeast Pointing Airplane,,128746
-airplaneSmall,🛩,Airplane Flying Small,airplane-flying-small,,"Icon, transportation, airplane",airplane Small,,128745
-uppointingairplane,🛨,Airplane Small,airplane-small,,"Icon, transportation, airplane, up",uppointingairplane,,128744
-upPointingAirplane,🛧,Airplane Up,airplane-up,,"Icon, transportation, airplane, up",up Pointing Airplane,,128743
-extraterrestrialAlien,👽,Alien,alien,,"Icon, person",extraterrestrial Alien,,128125
-Greek-alpha,Α,alpha,alpha,,"Greek, Characters",GREEK CAPITAL LETTER ALPHA,913,
-ambulance,🚑,ambulance,ambulance,,"Icon, transportation, vehicle",ambulance,,128657
-heavyAmpersandOrnament,🙴,Ampersand,ampersand,&,"Character, punctuation",heavy Ampersand Ornament,,128628
-downArrow.blackCircled,⮋,Arrow Circled Down,arrow-circled-down,,"Icon, arrow, navigation, down, circle",down Arrow.black Circled,,11147
-leftArrow.blackCircled,⮈,Arrow Circled Left,arrow-circled-left,,"Icon, arrow, navigation, left, circle",left Arrow.black Circled,,11144
-rightArrow.blackCircled,⮊,Arrow Circled Right,arrow-circled-right,,"Icon, arrow, navigation, right, circle",right Arrow.black Circled,,11146
-upArrow.blackCircled,⮉,Arrow Circled Up,arrow-circled-up,,"Icon, arrow, navigation, up, circle",up Arrow.black Circled,,11145
-threeDBottomLightedRightArrowhead,➣,Arrowhead Bottom Lighted Right,arrowhead-bottom-lighted-right,,"Icon, arrow, navigation, right",three D Bottom Lighted Right Arrowhead,,10147
-blackDownEquilateralArrowhead,⮟,Arrowhead Equilateral Down,arrowhead-equilateral-down,,"Icon, arrow, navigation, down, Equilateral",black Down Equilateral Arrowhead,,11167
-blackLeftEquilateralArrowhead,⮜,Arrowhead Equilateral Left,arrowhead-equilateral-left,,"Icon, arrow, navigation, left, Equilateral",black Left Equilateral Arrowhead,,11164
-blackRightEquilateralArrowhead,⮞,Arrowhead Equilateral Right,arrowhead-equilateral-right,,"Icon, arrow, navigation, right, Equilateral",black Right Equilateral Arrowhead,,11166
-blackUpEquilateralArrowhead,⮝,Arrowhead Equilateral Up,arrowhead-equilateral-up,,"Icon, arrow, navigation, up, Equilateral",black Up Equilateral Arrowhead,,11165
-threeDLeftLightedDownEquilateralArrowhead,⮛,Arrowhead Lighted Down,arrowhead-lighted-down,,"Icon, arrow, navigation, down, Equilateral",three D Left Lighted Down Equilateral Arrowhead,,11163
-threeDTopLightedLeftEquilateralArrowhead,⮘,Arrowhead Lighted Left,arrowhead-lighted-left,,"Icon, arrow, navigation, left, Equilateral",three D Top Lighted Left Equilateral Arrowhead,,11160
-threeDTopLightedRightEquilateralArrowhead,⮚,Arrowhead Lighted Right,arrowhead-lighted-right,,"Icon, arrow, navigation, right, Equilateral",three D Top Lighted Right Equilateral Arrowhead,,11162
-threeDRightLightedUpEquilateralArrowhead,⮙,Arrowhead Lighted Up,arrowhead-lighted-up,,"Icon, arrow, navigation, up, Equilateral",three D Right Lighted Up Equilateral Arrowhead,,11161
-rightBlackArrowhead,➤,Arrowhead Right,arrowhead-right,,"Icon, arrow, navigation, right, Equilateral",right Black Arrowhead,,10148
-threeDTopLightedRightArrowhead,➢,Arrowhead Top Lighted Right,arrowhead-top-lighted-right,,"Icon, arrow, navigation, right",three D Top Lighted Right Arrowhead,,10146
+airplane,✈,Airplane,airplane,,"icon,transportation,airplane,right",airplane,,9992
+northeastPointingAirplane,🛪,Airplane Flying,airplane-flying,,"icon,transportation,airplane",northeast Pointing Airplane,,128746
+airplaneSmall,🛩,Airplane Flying Small,airplane-flying-small,,"icon,transportation,airplane",airplane Small,,128745
+uppointingairplane,🛨,Airplane Small,airplane-small,,"icon,transportation,airplane,up",uppointingairplane,,128744
+upPointingAirplane,🛧,Airplane Up,airplane-up,,"icon,transportation,airplane,up",up Pointing Airplane,,128743
+extraterrestrialAlien,👽,Alien,alien,,"icon,person",extraterrestrial Alien,,128125
+Greek-alpha,Α,alpha,alpha,,"greek,characters",GREEK CAPITAL LETTER ALPHA,913,
+ambulance,🚑,ambulance,ambulance,,"icon,transportation,vehicle",ambulance,,128657
+heavyAmpersandOrnament,🙴,Ampersand,ampersand,&,"character,punctuation",heavy Ampersand Ornament,,128628
+downArrow.blackCircled,⮋,Arrow Circled Down,arrow-circled-down,,"icon,arrow,navigation,down,circle",down Arrow.black Circled,,11147
+leftArrow.blackCircled,⮈,Arrow Circled Left,arrow-circled-left,,"icon,arrow,navigation,left,circle",left Arrow.black Circled,,11144
+rightArrow.blackCircled,⮊,Arrow Circled Right,arrow-circled-right,,"icon,arrow,navigation,right,circle",right Arrow.black Circled,,11146
+upArrow.blackCircled,⮉,Arrow Circled Up,arrow-circled-up,,"icon,arrow,navigation,up,circle",up Arrow.black Circled,,11145
+threeDBottomLightedRightArrowhead,➣,Arrowhead Bottom Lighted Right,arrowhead-bottom-lighted-right,,"icon,arrow,navigation,right",three D Bottom Lighted Right Arrowhead,,10147
+blackDownEquilateralArrowhead,⮟,Arrowhead Equilateral Down,arrowhead-equilateral-down,,"icon,arrow,navigation,down,equilateral",black Down Equilateral Arrowhead,,11167
+blackLeftEquilateralArrowhead,⮜,Arrowhead Equilateral Left,arrowhead-equilateral-left,,"icon,arrow,navigation,left,equilateral",black Left Equilateral Arrowhead,,11164
+blackRightEquilateralArrowhead,⮞,Arrowhead Equilateral Right,arrowhead-equilateral-right,,"icon,arrow,navigation,right,equilateral",black Right Equilateral Arrowhead,,11166
+blackUpEquilateralArrowhead,⮝,Arrowhead Equilateral Up,arrowhead-equilateral-up,,"icon,arrow,navigation,up,equilateral",black Up Equilateral Arrowhead,,11165
+threeDLeftLightedDownEquilateralArrowhead,⮛,Arrowhead Lighted Down,arrowhead-lighted-down,,"icon,arrow,navigation,down,equilateral",three D Left Lighted Down Equilateral Arrowhead,,11163
+threeDTopLightedLeftEquilateralArrowhead,⮘,Arrowhead Lighted Left,arrowhead-lighted-left,,"icon,arrow,navigation,left,equilateral",three D Top Lighted Left Equilateral Arrowhead,,11160
+threeDTopLightedRightEquilateralArrowhead,⮚,Arrowhead Lighted Right,arrowhead-lighted-right,,"icon,arrow,navigation,right,equilateral",three D Top Lighted Right Equilateral Arrowhead,,11162
+threeDRightLightedUpEquilateralArrowhead,⮙,Arrowhead Lighted Up,arrowhead-lighted-up,,"icon,arrow,navigation,up,equilateral",three D Right Lighted Up Equilateral Arrowhead,,11161
+rightBlackArrowhead,➤,Arrowhead Right,arrowhead-right,,"icon,arrow,navigation,right,equilateral",right Black Arrowhead,,10148
+threeDTopLightedRightArrowhead,➢,Arrowhead Top Lighted Right,arrowhead-top-lighted-right,,"icon,arrow,navigation,right",three D Top Lighted Right Arrowhead,,10146
 balloonSpokedAsterisk,❉,Asterisk Balloon,asterisk-balloon,,asterisk,balloon Spoked Asterisk,,10057
 heavyAsterisk,✱,Asterisk Bold,asterisk-bold,,asterisk,heavy Asterisk,,10033
 eightSpokedAsterisk,✳,Asterisk Eight Lines,asterisk-eight-lines,,asterisk,eight Spoked Asterisk,,10035
-boldEightSpokedAsterisk,🞽,Asterisk Eight Spoked,asterisk-eight-spoked,asterisk-8,"Star, asterisk",bold Eight Spoked Asterisk,,128957
-heavyEightTeardropSpokedPropellerAsterisk,❋,Asterisk Eight Teardrops,asterisk-eight-teardrops,,"Star, asterisk",heavy Eight Teardrop Spoked Propeller Asterisk,,10059
+boldEightSpokedAsterisk,🞽,Asterisk Eight Spoked,asterisk-eight-spoked,asterisk-8,"star,asterisk",bold Eight Spoked Asterisk,,128957
+heavyEightTeardropSpokedPropellerAsterisk,❋,Asterisk Eight Teardrops,asterisk-eight-teardrops,,"star,asterisk",heavy Eight Teardrop Spoked Propeller Asterisk,,10059
 boldFiveSpokedAsterisk,🞱,Asterisk Five Spoked,asterisk-five-spoked,asterisk-5,asterisk,bold Five Spoked Asterisk,,128945
 veryHeavyFiveSpokedAsterisk,🞳,Asterisk Five Spoked Bold,asterisk-five-spoked-bold,,asterisk,very Heavy Five Spoked Asterisk,,128947
-fourBalloonSpokedAsterisk,✣,Asterisk Four Balloon,asterisk-four-balloon,,"asterisk, cross",four Balloon Spoked Asterisk,,10019
-fourTeardropSpokedAsterisk,✢,Asterisk Four Teardrop,asterisk-four-teardrop,asterisk-4,"asterisk, cross",four Teardrop Spoked Asterisk,,10018
+fourBalloonSpokedAsterisk,✣,Asterisk Four Balloon,asterisk-four-balloon,,"asterisk,cross",four Balloon Spoked Asterisk,,10019
+fourTeardropSpokedAsterisk,✢,Asterisk Four Teardrop,asterisk-four-teardrop,asterisk-4,"asterisk,cross",four Teardrop Spoked Asterisk,,10018
 boldSixSpokedAsterisk,🞷,Asterisk Six Spoked,asterisk-six-spoked,asterisk-6,asterisk,bold Six Spoked Asterisk,,128951
 veryHeavySixSpokedAsterisk,🞹,Asterisk Six Spoked Bold,asterisk-six-spoked-bold,,asterisk,very Heavy Six Spoked Asterisk,,128953
-teardropSpokedAsterisk,✻,Asterisk Six Teardrop,asterisk-six-teardrop,,"Star, asterisk",teardrop Spoked Asterisk,,10043
-sixteenPointedAsterisk,✺,Asterisk Sixteen Lines,asterisk-sixteen-lines,asterisk-16,"Star, asterisk",sixteen Pointed Asterisk,,10042
-asterisk,*,Asterisk Small,asterisk-small,*,"asterisk, bullet, small",asterisk,,42
-asterism,⁂,asterism,asterism,,Asterisk,ASTERISM,8258,
-CommercialAt,@,at,at,@,Character,COMMERCIAL AT,64,
-classicalBuilding,🏛,Bank,bank,classical-building,"Icon, place",classical Building,,127963
-beachUmbrella,🏖,Beach Umbrella,beach-umbrella,,"Icon, place, entertainment",beach Umbrella,,127958
-bed,🛏,Bed,bed,,"Icon, place, entertainment",bed,,128719
-bellhopBell,🛎,Bell,bell,bellhop-bell,"Icon, place, entertainment",bellhop Bell,,128718
-GreekBeta,Β,beta,beta,,"Greek, Characters",GREEK CAPITAL LETTER BETA,914,
-bicycle,🚲,Bike,bike,,"Icon, transportation, vehicle",bicycle,,128690
-biohazard,☣,Biohazard,biohazard,bio,"Icon, warning",biohazard,,9763
-whiteXBlackDiamond,❖,Black Diamand,black-diamand,,"diamond, square, solid",white X Black Diamond,,10070
-bomb,💣,Bomb,bomb,,"Icon, warning",bomb,,128163
-books,📚,Books,books,,"Icon, thing, activity",books,,128218
-ballotBoxWithBoldCheck,🗹,box Checked,box-checked,,"Mark, Check, square",ballot Box With Bold Check,,128505
-ballotBoxWithBoldScriptX,🗷,box X'ed,box-x'ed,,"Mark, X, square",ballot Box With Bold Script X,,128503
-oncomingBus,🚍,Bus,bus,oncoming-bus,"Icon, transportation, vehicle",oncoming Bus,,128653
-camera,📷,Camera,camera,,"Icon, thing, activity",camera,,128247
-camping,🏕,Camping,camping,,"Icon, place, entertainment",camping,,127957
-oncomingAutomobile,🚘,Car,car,automobile,"Icon, transportation, vehicle",oncoming Automobile,,128664
-cat,🐈,Cat,cat,,"Icon, animal",cat,,128008
-checkmark,✓,Check,check,checkmark,"Mark, Check",checkmark,,10003
-heavyCheckMark,✔,Check Bold,check-bold,,"Mark, Check, bold",heavy Check Mark,,10004
-GreekChi,Χ,chi,chi,,"Greek, Characters",GREEK CAPITAL LETTER CHI,935,
-chipmunk,🐿,Chipmunk,chipmunk,,"Icon, animal",chipmunk,,128063
-bullet,•,Circle,circle,,"Bullet, Circle, oval",bullet,,8226
-bullet,•,Circle bullet,circle-bullet,dot,"Circle, Bullet",BULLET,8226,
-dottedCircle,◌,Circle Dotted,circle-dotted,dotted-circle,"circle, outline, oval",dotted Circle,,9676
-mediumBlackCircle,⚫,Circle Large Solid,circle-large-solid,,"circle, solid, oval, bold",medium Black Circle,,9899
-blackCircleForRecord,⏺,Circle Medium Solid,circle-medium-solid,,"circle, solid, oval, medium",black Circle For Record,,9210
-mediumwhitecircle,⚬,Circle Outline,circle-outline,,"circle, outline, oval",mediumwhitecircle,,9900
-boldWhiteCircle,🞆,Circle Outline Bold,circle-outline-bold,,"circle, outline, oval, bold",bold White Circle,,128902
-fullMoonSymbol,🌕,Circle Outline Large,circle-outline-large,,"circle, outline, oval",full Moon Symbol,,127765
-operator.circled,⊙,Circle Outline with Circle,circle-outline-with-circle,,"circle, outline, oval",operator.circled,,8857
-blackSlightlySmallCircle,🞄,Circle Small,circle-small,,"circle, oval, solid, bullet, small",black Slightly Small Circle,,128900
-whiteCircleWithTwoDots,⚇,Circle Two Dots Outline,circle-two-dots-outline,,"circle, icon",white Circle With Two Dots,,9863
-blackCircleWithTwoWhiteDots,⚉,Circle Two Dots Solid,circle-two-dots-solid,,"circle, solid, oval, icon",black Circle With Two White Dots,,9865
-circledBoldX,⮿,Circle X,circle-x,,"Circle, X, oval",circled Bold X,,11199
-cocktailGlass,🍸,Cocktail,cocktail,,"Icon, thing, activity",cocktail Glass,,127864
-comet,☄,Comet,comet,,"Icon, thing",comet,,9732
+teardropSpokedAsterisk,✻,Asterisk Six Teardrop,asterisk-six-teardrop,,"star,asterisk",teardrop Spoked Asterisk,,10043
+sixteenPointedAsterisk,✺,Asterisk Sixteen Lines,asterisk-sixteen-lines,asterisk-16,"star,asterisk",sixteen Pointed Asterisk,,10042
+asterisk,*,Asterisk Small,asterisk-small,*,"asterisk,bullet,small",asterisk,,42
+asterism,⁂,asterism,asterism,,asterisk,ASTERISM,8258,
+CommercialAt,@,at,at,@,character,COMMERCIAL AT,64,
+classicalBuilding,🏛,Bank,bank,classical-building,"icon,place",classical Building,,127963
+beachUmbrella,🏖,Beach Umbrella,beach-umbrella,,"icon,place,entertainment",beach Umbrella,,127958
+bed,🛏,Bed,bed,,"icon,place,entertainment",bed,,128719
+bellhopBell,🛎,Bell,bell,bellhop-bell,"icon,place,entertainment",bellhop Bell,,128718
+GreekBeta,Β,beta,beta,,"greek,characters",GREEK CAPITAL LETTER BETA,914,
+bicycle,🚲,Bike,bike,,"icon,transportation,vehicle",bicycle,,128690
+biohazard,☣,Biohazard,biohazard,bio,"icon,warning",biohazard,,9763
+whiteXBlackDiamond,❖,Black Diamand,black-diamand,,"diamond,square,solid",white X Black Diamond,,10070
+bomb,💣,Bomb,bomb,,"icon,warning",bomb,,128163
+books,📚,Books,books,,"icon,thing,activity",books,,128218
+ballotBoxWithBoldCheck,🗹,box Checked,box-checked,,"mark,check,square",ballot Box With Bold Check,,128505
+ballotBoxWithBoldScriptX,🗷,box X'ed,box-x'ed,,"mark,x,square",ballot Box With Bold Script X,,128503
+oncomingBus,🚍,Bus,bus,oncoming-bus,"icon,transportation,vehicle",oncoming Bus,,128653
+camera,📷,Camera,camera,,"icon,thing,activity",camera,,128247
+camping,🏕,Camping,camping,,"icon,place,entertainment",camping,,127957
+oncomingAutomobile,🚘,Car,car,automobile,"icon,transportation,vehicle",oncoming Automobile,,128664
+cat,🐈,Cat,cat,,"icon,animal",cat,,128008
+checkmark,✓,Check,check,checkmark,"mark,check",checkmark,,10003
+heavyCheckMark,✔,Check Bold,check-bold,,"mark,check,bold",heavy Check Mark,,10004
+GreekChi,Χ,chi,chi,,"greek,characters",GREEK CAPITAL LETTER CHI,935,
+chipmunk,🐿,Chipmunk,chipmunk,,"icon,animal",chipmunk,,128063
+bullet,•,Circle,circle,,"bullet,circle,oval",bullet,,8226
+bullet,•,Circle bullet,circle-bullet,dot,"circle,bullet",BULLET,8226,
+dottedCircle,◌,Circle Dotted,circle-dotted,dotted-circle,"circle,outline,oval",dotted Circle,,9676
+mediumBlackCircle,⚫,Circle Large Solid,circle-large-solid,,"circle,solid,oval,bold",medium Black Circle,,9899
+blackCircleForRecord,⏺,Circle Medium Solid,circle-medium-solid,,"circle,solid,oval,medium",black Circle For Record,,9210
+mediumwhitecircle,⚬,Circle Outline,circle-outline,,"circle,outline,oval",mediumwhitecircle,,9900
+boldWhiteCircle,🞆,Circle Outline Bold,circle-outline-bold,,"circle,outline,oval,bold",bold White Circle,,128902
+fullMoonSymbol,🌕,Circle Outline Large,circle-outline-large,,"circle,outline,oval",full Moon Symbol,,127765
+operator.circled,⊙,Circle Outline with Circle,circle-outline-with-circle,,"circle,outline,oval",operator.circled,,8857
+blackSlightlySmallCircle,🞄,Circle Small,circle-small,,"circle,oval,solid,bullet,small",black Slightly Small Circle,,128900
+whiteCircleWithTwoDots,⚇,Circle Two Dots Outline,circle-two-dots-outline,,"circle,icon",white Circle With Two Dots,,9863
+blackCircleWithTwoWhiteDots,⚉,Circle Two Dots Solid,circle-two-dots-solid,,"circle,solid,oval,icon",black Circle With Two White Dots,,9865
+circledBoldX,⮿,Circle X,circle-x,,"circle,x,oval",circled Bold X,,11199
+cocktailGlass,🍸,Cocktail,cocktail,,"icon,thing,activity",cocktail Glass,,127864
+comet,☄,Comet,comet,,"icon,thing",comet,,9732
 boldGreekCross,🞤,Cross,cross,+,cross,bold Greek Cross,,128932
 extremelyHeavyGreekCross,🞧,Cross Bold,cross-bold,,cross,extremely Heavy Greek Cross,,128935
 crossPommee,🕂,Cross Pommel,cross-pommel,,cross,cross Pommee,,128322
 crossPommee.circled,🕀,Cross Pommel Circled,cross-pommel-circled,,cross,cross Pommee.circled,,128320
-whiteFourPointedCusp,⯎,Cusp Four Point Outline,cusp-four-point-outline,,"cusp, star, outline",white Four Pointed Cusp,,11214
-whiteFourPointedStar,✧,Cusp Four Point Outline Bold,cusp-four-point-outline-bold,,"Star, cusp, outline",white Four Pointed Star,,10023
-rotatedWhiteFourPointedCusp,⯏,Cusp Four Point Rotated Outline,cusp-four-point-rotated-outline,,"cusp, star, outline",rotated White Four Pointed Cusp,,11215
-rotatedLightFourPointedBlackCusp,⯍,Cusp Four Point Solid,cusp-four-point-solid,cusp,"cusp, star, solid",rotated Light Four Pointed Black Cusp,,11213
-daggerKnife,🗡,Dagger,dagger,,"Icon, thing, accessories",dagger Knife,,128481
-GreekDelta,Δ,delta,delta,,"Greek, Characters",GREEK CAPITAL LETTER DELTA,916,
-lozenge,◊,Diamond Large Outline,diamond-large-outline,,"lozenge, diamond, polygon, outline",lozenge,,9674
-blackLozenge,⧫,Diamond Large Solid,diamond-large-solid,,"lozenge, diamond, polygon, solid",black Lozenge,,10731
-whiteDiamond,◇,Diamond Outline,diamond-outline,,"lozenge, diamond, polygon, outline, square",white Diamond,,9671
-blackSmallLozenge,⬪,Diamond Small Solid,diamond-small-solid,,"lozenge, diamond, polygon, bullet, solid, small",black Small Lozenge,,11050
-blackDiamondCentred,⯁,Square Diamond Solid,square-diamond-solid,,"lozenge, diamond, polygon, solid, square, bold",black Diamond Centred,,11201
-blackMediumLozenge,⬧,Diamond Solid,diamond-solid,,"lozenge, diamond, polygon, solid",black Medium Lozenge,,11047
-blackMediumSmallLozenge,🞟,Diamond Medium Solid,diamond-medium-solid,,"lozenge, diamond, polygon, solid, medium",black Medium Small Lozenge,,128927
-dog,🐕,Dog,dog,,"Icon, animal",dog,,128021
-dottedCross,⁜,dotted cross,dotted-cross,,Asterisk,DOTTED CROSS,8284,
-leftRightTriangleArrow,⭤,Double Arrow,double-arrow,,"arrow, left, right",left Right Triangle Arrow,,11108
-combiningLeftRightArrow,͍,Double Arrow Small,double-arrow-small,,"arrow, left, right, small",COMBINING LEFT RIGHT ARROW BELOW,845,
-leftRightBlackArrow,⬌,Double Arrow Bold,double-arrow-bold,,"arrow, left, right, bold",left Right Black Arrow,,11020
-doveOfPeace,🕊,Dove,dove,,"Icon, animal",dove Of Peace,,128330
-blackDroplet,🌢,Droplet,droplet,,"Icon, thing",black Droplet,,127778
-whiteHorizontalEllipse,⬭,Ellipse Outline,ellipse-outline,,"ellipse, outline, oval",white Horizontal Ellipse,,11053
-blackHorizontalEllipse,⬬,Ellipse Solid,ellipse-solid,ellipse,"ellipse, solid, oval",black Horizontal Ellipse,,11052
-stampedEnvelope,🖃,Envelope,envelope,,"Icon, thing, postal",stamped Envelope,,128387
-GreekEpsilon,Ε,epsilon,epsilon,,"Greek, Characters",GREEK CAPITAL LETTER EPSILON,917,
-GreekEta,Η,eta,eta,,"Greek, Characters",GREEK CAPITAL LETTER ETA,919,
-heavyExclamationSymbol,❗,Exclamation,exclamation,!,"Character, punctuation",heavy Exclamation Symbol,,10071
-heavyHeartExclamationOrnament,❣,Exclamation Heart,exclamation-heart,,"Heart, Exclamation",heavy Heart Exclamation Ornament,,10083
-heavyExclamationOrnament,❢,Exclamation Ornament,exclamation-ornament,,"Character, punctuation",heavy Exclamation Ornament,,10082
-eye,👁,Eye,eye,,"Icon, thing",eye,,128065
-eyeglasses,👓,Eye Glasses,eye-glasses,eyeglasses,"Icon, thing, accessories",eyeglasses,,128083
-factory,🏭,Factory,factory,,"Icon, place",factory,,127981
-family,👪,Family,family,,"Icon, person",family,,128106
-southEastFeatheredHeavyBlackArrow,➷,Feathered Arrow Bottom Right,feathered-arrow-bottom-right,,"Arrow, feathered, bottom-right",south East Feathered Heavy Black Arrow,,10167
-rightFeatheredHeavyBlackArrow,➸,Feathered Arrow Right,feathered-arrow-right,,"Arrow, feathered, right",right Feathered Heavy Black Arrow,,10168
-northEastFeatheredHeavyBlackArrow,➹,Feathered Arrow Top Right,feathered-arrow-top-right,,"Arrow, feathered, right, top",north East Feathered Heavy Black Arrow,,10169
-oncomingFireEngine,🛱,Fire truck,fire-truck,Firetruck,"Icon, transportation, vehicle",oncoming Fire Engine,,128753
-fish,🐟,Fish,fish,,"Icon, thing, activity",fish,,128031
-fiveDotMark,⸭,five dot cross,five-dot-cross,five-cross,Asterisk,FIVE DOT MARK,11821,
-fiveDotPunctuation,⁙,five dot x,five-dot-x,five-x,Asterisk,FIVE DOT PUNCTUATION,8281,
-whitePennant,🏱,Flag Outline,flag-outline,,"Icon, flag, outline",white Pennant,,127985
-wavingWhiteFlag,🏳,Flag Medium Outline,flag-medium-outline,,"Icon, flag",waving White Flag,,127987
-blackPennant,🏲,Flag Solid,flag-solid,flag,"Icon, flag, solid",black Pennant,,127986
-blackFlorette,✿,Florette,florette,,"Icon, thing, plant",black Florette,,10047
-flowerPunctuation,⁕,flower mark,flower-mark,,"Asterisk, Star",FLOWER PUNCTUATION MARK,8277,
-u1F6F8,🛸,Flying Saucer,flying-saucer,saucer,"Icon, transportation, ship, spaceship, airplane",u1 F6 F8,,128760
-u1FBBD,🮽,Four Triangle Square,four-triangle-square,,"Icon, Square, Triangle, polygon",u1 FBBD,,129981
-GreekGamma,Γ,gamma,gamma,,"Greek, Characters",GREEK CAPITAL LETTER GAMMA,915,
-golfer,🏌,Golfer,golfer,,"Icon, activity, sports",golfer,,127948
-graduationCap,🎓,Graduation Cap,graduation-cap,graduation,"Icon, place",graduation Cap,,127891
-hammerAndWrench,🛠,Hammer and Wrench,hammer-and-wrench,,"Icon, thing, accessories",hammer And Wrench,,128736
-heavyBlackHeart,❤,Heart Solid,heart-solid,,"Icon, Heart",heavy Black Heart,,10084
-heartTipOnTheLeft,🎔,Heart Tipped,heart-tipped,,"Heart, solid",heart Tip On The Left,,127892
-rotatedHeavyBlackHeartBullet,❥,Heart Turned,heart-turned,,"Icon, Heart",rotated Heavy Black Heart Bullet,,10085
-softwareFunctionsymbol,⎔,Hexagon Outline,hexagon-outline,,"Polygon, hexagon, outline",software Functionsymbol,,9108
-whiteHexagon,⬡,Hexagon Rotated Outline,hexagon-rotated-outline,,"Polygon, hexagon, outline",white Hexagon,,11041
-blackHexagon,⬢,Hexagon Rotated Solid,hexagon-rotated-solid,,"Polygon, hexagon, solid",black Hexagon,,11042
-horizontalBlackHexagon,⬣,Hexagon Solid,hexagon-solid,Hexagon,"Polygon, hexagon, solid",horizontal Black Hexagon,,11043
-hotBeverage,☕,Hot Beverage,hot-beverage,cup,"Icon, thing, activity, entertainment",hot Beverage,,9749
-hotPepper,🌶,Hot Pepper,hot-pepper,pepper,"Icon, plant, thing",hot Pepper,,127798
-houseBuilding,🏠,House,house,,"Icon, place",house Building,,127968
-sidewaysWhiteDownIndex,🖟,Index Down Outline,index-down-outline,,"Icon, Pointing, outline, down",sideways White Down Index,,128415
-sidewaysBlackDownIndex,🖡,Index Down Solid,index-down-solid,Index-down,"Icon, Pointing, solid, down",sideways Black Down Index,,128417
-sidewaysWhiteLeftIndex,🖘,Index Left Outline,index-left-outline,,"Icon, Pointing, outline, left",sideways White Left Index,,128408
-sidewaysBlackLeftPointingIndex,🖚,Index Left Solid,index-left-solid,index-left,"Icon, Pointing, solid, left",sideways Black Left Pointing Index,,128410
-sidewaysWhiteRightIndex,🖙,Index Right Outline,index-right-outline,,"Icon, Pointing, outline, right",sideways White Right Index,,128409
-sidewaysBlackRightIndex,🖛,Index Right Solid,index-right-solid,index-right,"Icon, Pointing, solid, right",sideways Black Right Index,,128411
-sidewaysWhiteUpIndex,🖞,Index Up Outline,index-up-outline,,"Icon, Pointing, outline, up",sideways White Up Index,,128414
-sidewaysBlackUpIndex,🖠,Index Up Solid,index-up-solid,index-up,"Icon, Pointing, solid, up",sideways Black Up Index,,128416
-circledInformationSource,🛈,Information,information,Info,"Icon, circle,",circled Information Source,,128712
-GreekIota,Ι,iota,iota,,"Greek, Characters",GREEK CAPITAL LETTER IOTA,921,
-GreekKappa,Κ,kappa,kappa,,"Greek, Characters",GREEK CAPITAL LETTER KAPPA,922,
-oldKey,🗝,Key,key,,"Icon, thing",old Key,,128477
-GreekLamda,Λ,lamda,lamda,,"Greek, Characters",GREEK CAPITAL LETTER LAMDA,923,
-lightningMood,🗲,Lightning,lightning,,"Icon, thing",lightning Mood,,128498
+whiteFourPointedCusp,⯎,Cusp Four Point Outline,cusp-four-point-outline,,"cusp,star,outline",white Four Pointed Cusp,,11214
+whiteFourPointedStar,✧,Cusp Four Point Outline Bold,cusp-four-point-outline-bold,,"star,cusp,outline",white Four Pointed Star,,10023
+rotatedWhiteFourPointedCusp,⯏,Cusp Four Point Rotated Outline,cusp-four-point-rotated-outline,,"cusp,star,outline",rotated White Four Pointed Cusp,,11215
+rotatedLightFourPointedBlackCusp,⯍,Cusp Four Point Solid,cusp-four-point-solid,cusp,"cusp,star,solid",rotated Light Four Pointed Black Cusp,,11213
+daggerKnife,🗡,Dagger,dagger,,"icon,thing,accessories",dagger Knife,,128481
+GreekDelta,Δ,delta,delta,,"greek,characters",GREEK CAPITAL LETTER DELTA,916,
+lozenge,◊,Diamond Large Outline,diamond-large-outline,,"lozenge,diamond,polygon,outline",lozenge,,9674
+blackLozenge,⧫,Diamond Large Solid,diamond-large-solid,,"lozenge,diamond,polygon,solid",black Lozenge,,10731
+whiteDiamond,◇,Diamond Outline,diamond-outline,,"lozenge,diamond,polygon,outline,square",white Diamond,,9671
+blackSmallLozenge,⬪,Diamond Small Solid,diamond-small-solid,,"lozenge,diamond,polygon,bullet,solid,small",black Small Lozenge,,11050
+blackDiamondCentred,⯁,Square Diamond Solid,square-diamond-solid,,"lozenge,diamond,polygon,solid,square,bold",black Diamond Centred,,11201
+blackMediumLozenge,⬧,Diamond Solid,diamond-solid,,"lozenge,diamond,polygon,solid",black Medium Lozenge,,11047
+blackMediumSmallLozenge,🞟,Diamond Medium Solid,diamond-medium-solid,,"lozenge,diamond,polygon,solid,medium",black Medium Small Lozenge,,128927
+dog,🐕,Dog,dog,,"icon,animal",dog,,128021
+dottedCross,⁜,dotted cross,dotted-cross,,asterisk,DOTTED CROSS,8284,
+leftRightTriangleArrow,⭤,Double Arrow,double-arrow,,"arrow,left,right",left Right Triangle Arrow,,11108
+combiningLeftRightArrow,͍,Double Arrow Small,double-arrow-small,,"arrow,left,right,small",COMBINING LEFT RIGHT ARROW BELOW,845,
+leftRightBlackArrow,⬌,Double Arrow Bold,double-arrow-bold,,"arrow,left,right,bold",left Right Black Arrow,,11020
+doveOfPeace,🕊,Dove,dove,,"icon,animal",dove Of Peace,,128330
+blackDroplet,🌢,Droplet,droplet,,"icon,thing",black Droplet,,127778
+whiteHorizontalEllipse,⬭,Ellipse Outline,ellipse-outline,,"ellipse,outline,oval",white Horizontal Ellipse,,11053
+blackHorizontalEllipse,⬬,Ellipse Solid,ellipse-solid,ellipse,"ellipse,solid,oval",black Horizontal Ellipse,,11052
+stampedEnvelope,🖃,Envelope,envelope,,"icon,thing,postal",stamped Envelope,,128387
+GreekEpsilon,Ε,epsilon,epsilon,,"greek,characters",GREEK CAPITAL LETTER EPSILON,917,
+GreekEta,Η,eta,eta,,"greek,characters",GREEK CAPITAL LETTER ETA,919,
+heavyExclamationSymbol,❗,Exclamation,exclamation,!,"character,punctuation",heavy Exclamation Symbol,,10071
+heavyHeartExclamationOrnament,❣,Exclamation Heart,exclamation-heart,,"heart,exclamation",heavy Heart Exclamation Ornament,,10083
+heavyExclamationOrnament,❢,Exclamation Ornament,exclamation-ornament,,"character,punctuation",heavy Exclamation Ornament,,10082
+eye,👁,Eye,eye,,"icon,thing",eye,,128065
+eyeglasses,👓,Eye Glasses,eye-glasses,eyeglasses,"icon,thing,accessories",eyeglasses,,128083
+factory,🏭,Factory,factory,,"icon,place",factory,,127981
+family,👪,Family,family,,"icon,person",family,,128106
+southEastFeatheredHeavyBlackArrow,➷,Feathered Arrow Bottom Right,feathered-arrow-bottom-right,,"arrow,feathered,bottom-right",south East Feathered Heavy Black Arrow,,10167
+rightFeatheredHeavyBlackArrow,➸,Feathered Arrow Right,feathered-arrow-right,,"arrow,feathered,right",right Feathered Heavy Black Arrow,,10168
+northEastFeatheredHeavyBlackArrow,➹,Feathered Arrow Top Right,feathered-arrow-top-right,,"arrow,feathered,right,top",north East Feathered Heavy Black Arrow,,10169
+oncomingFireEngine,🛱,Fire truck,fire-truck,Firetruck,"icon,transportation,vehicle",oncoming Fire Engine,,128753
+fish,🐟,Fish,fish,,"icon,thing,activity",fish,,128031
+fiveDotMark,⸭,five dot cross,five-dot-cross,five-cross,asterisk,FIVE DOT MARK,11821,
+fiveDotPunctuation,⁙,five dot x,five-dot-x,five-x,asterisk,FIVE DOT PUNCTUATION,8281,
+whitePennant,🏱,Flag Outline,flag-outline,,"icon,flag,outline",white Pennant,,127985
+wavingWhiteFlag,🏳,Flag Medium Outline,flag-medium-outline,,"icon,flag",waving White Flag,,127987
+blackPennant,🏲,Flag Solid,flag-solid,flag,"icon,flag,solid",black Pennant,,127986
+blackFlorette,✿,Florette,florette,,"icon,thing,plant",black Florette,,10047
+flowerPunctuation,⁕,flower mark,flower-mark,,"asterisk,star",FLOWER PUNCTUATION MARK,8277,
+u1F6F8,🛸,Flying Saucer,flying-saucer,saucer,"icon,transportation,ship,spaceship,airplane",u1 F6 F8,,128760
+u1FBBD,🮽,Four Triangle Square,four-triangle-square,,"icon,square,triangle,polygon",u1 FBBD,,129981
+GreekGamma,Γ,gamma,gamma,,"greek,characters",GREEK CAPITAL LETTER GAMMA,915,
+golfer,🏌,Golfer,golfer,,"icon,activity,sports",golfer,,127948
+graduationCap,🎓,Graduation Cap,graduation-cap,graduation,"icon,place",graduation Cap,,127891
+hammerAndWrench,🛠,Hammer and Wrench,hammer-and-wrench,,"icon,thing,accessories",hammer And Wrench,,128736
+heavyBlackHeart,❤,Heart Solid,heart-solid,,"icon,heart",heavy Black Heart,,10084
+heartTipOnTheLeft,🎔,Heart Tipped,heart-tipped,,"heart,solid",heart Tip On The Left,,127892
+rotatedHeavyBlackHeartBullet,❥,Heart Turned,heart-turned,,"icon,heart",rotated Heavy Black Heart Bullet,,10085
+softwareFunctionsymbol,⎔,Hexagon Outline,hexagon-outline,,"polygon,hexagon,outline",software Functionsymbol,,9108
+whiteHexagon,⬡,Hexagon Rotated Outline,hexagon-rotated-outline,,"polygon,hexagon,outline",white Hexagon,,11041
+blackHexagon,⬢,Hexagon Rotated Solid,hexagon-rotated-solid,,"polygon,hexagon,solid",black Hexagon,,11042
+horizontalBlackHexagon,⬣,Hexagon Solid,hexagon-solid,Hexagon,"polygon,hexagon,solid",horizontal Black Hexagon,,11043
+hotBeverage,☕,Hot Beverage,hot-beverage,cup,"icon,thing,activity,entertainment",hot Beverage,,9749
+hotPepper,🌶,Hot Pepper,hot-pepper,pepper,"icon,plant,thing",hot Pepper,,127798
+houseBuilding,🏠,House,house,,"icon,place",house Building,,127968
+sidewaysWhiteDownIndex,🖟,Index Down Outline,index-down-outline,,"icon,pointing,outline,down",sideways White Down Index,,128415
+sidewaysBlackDownIndex,🖡,Index Down Solid,index-down-solid,Index-down,"icon,pointing,solid,down",sideways Black Down Index,,128417
+sidewaysWhiteLeftIndex,🖘,Index Left Outline,index-left-outline,,"icon,pointing,outline,left",sideways White Left Index,,128408
+sidewaysBlackLeftPointingIndex,🖚,Index Left Solid,index-left-solid,index-left,"icon,pointing,solid,left",sideways Black Left Pointing Index,,128410
+sidewaysWhiteRightIndex,🖙,Index Right Outline,index-right-outline,,"icon,pointing,outline,right",sideways White Right Index,,128409
+sidewaysBlackRightIndex,🖛,Index Right Solid,index-right-solid,index-right,"icon,pointing,solid,right",sideways Black Right Index,,128411
+sidewaysWhiteUpIndex,🖞,Index Up Outline,index-up-outline,,"icon,pointing,outline,up",sideways White Up Index,,128414
+sidewaysBlackUpIndex,🖠,Index Up Solid,index-up-solid,index-up,"icon,pointing,solid,up",sideways Black Up Index,,128416
+circledInformationSource,🛈,Information,information,Info,"icon,circle,",circled Information Source,,128712
+GreekIota,Ι,iota,iota,,"greek,characters",GREEK CAPITAL LETTER IOTA,921,
+GreekKappa,Κ,kappa,kappa,,"greek,characters",GREEK CAPITAL LETTER KAPPA,922,
+oldKey,🗝,Key,key,,"icon,thing",old Key,,128477
+GreekLamda,Λ,lamda,lamda,,"greek,characters",GREEK CAPITAL LETTER LAMDA,923,
+lightningMood,🗲,Lightning,lightning,,"icon,thing",lightning Mood,,128498
 lightningMoodBubble,🗱,Lightning Bubble,lightning-bubble,,bubble,lightning Mood Bubble,,128497
-lips,🗢,Lips,lips,,"Icon, thing",lips,,128482
-dieselLocomotive,🛲,Locomative,locomative,train,"Icon, transportation, vehicle",diesel Locomotive,,128754
-u1FAB5,🪵,Logs,logs,,"Icon, thing",u1 FAB5,,129717
-GreekLunate sigma,Ϲ,lunate sigma,lunate-sigma,,"Greek, Characters","GREEK CAPITAL LUNATE SIGMA SYMBOL
+lips,🗢,Lips,lips,,"icon,thing",lips,,128482
+dieselLocomotive,🛲,Locomative,locomative,train,"icon,transportation,vehicle",diesel Locomotive,,128754
+u1FAB5,🪵,Logs,logs,,"icon,thing",u1 FAB5,,129717
+GreekLunate sigma,Ϲ,lunate sigma,lunate-sigma,,"greek,characters","GREEK CAPITAL LUNATE SIGMA SYMBOL
 DM",1017,
-leftMagnifyingGlass,🔍,Magnifying Glass,magnifying-glass,,"Icon, thing, activity",left Magnifying Glass,,128269
-closedMailboxLoweredFlag,📪,Mailbox Closed Lowered Flag,mailbox-closed-lowered-flag,mailbox-closed,"Icon, thing, postal",closed Mailbox Lowered Flag,,128234
-closedMailboxRaisedFlag,📫,Mailbox Closed Raised Flag,mailbox-closed-raised-flag,,"Icon, thing, postal",closed Mailbox Raised Flag,,128235
-openMailboxLoweredFlag,📭,Mailbox Open Lowered Flag,mailbox-open-lowered-flag,mailbox,"Icon, thing, postal",open Mailbox Lowered Flag,,128237
-openMailboxRaisedFlag,📬,Mailbox Open Raised Flag,mailbox-open-raised-flag,mailbox-open,"Icon, thing, postal",open Mailbox Raised Flag,,128236
-mensSymbol,🚹,Man,man,,"Icon, person",mens Symbol,,128697
-militaryMedal,🎖,Medal,medal,,"Icon, thing, accessories",military Medal,,127894
-metro,🚇,Metro Sign,metro-sign,,"Icon, transportation, circle",metro,,128647
-upPointingMilitaryAirplane,🛦,Military Airplane,military-airplane,,"Icon, transportation, airplane",up Pointing Military Airplane,,128742
-moneyBag,💰,Money Bag,money-bag,,"Icon, thing, place",money Bag,,128176
-lastQuarterMoonFace,🌜,Moon Face,moon-face,,"Icon, thing, activity",last Quarter Moon Face,,127772
-motorBoat,🛥,Motor Boat,motor-boat,boat,"Icon, transportation, vehicle, boat",motor Boat,,128741
-racingMotorcycle,🏍,Motorcycle,motorcycle,,"Icon, transportation, vehicle",racing Motorcycle,,127949
-snowCappedMountain,🏔,Mountains,mountains,,"Icon, place, entertainment",snow Capped Mountain,,127956
-GreekMu,Μ,mu,mu,,"Greek, Characters",GREEK CAPITAL LETTER MU,924,
-beamedAscendingMusicalNotes,🎜,Music Note Ascending,music-note-asc,,"Icon, thing, entertainment",beamed Ascending Musical Notes,,127900
-beamedDescendingMusicalNotes,🎝,Music Note Descending,music-note-desc,,"Icon, thing, entertainment",beamed Descending Musical Notes,,127901
-nationalPark,🏞,National Park,national-park,,"Icon, place, entertainment",national Park,,127966
-u1FBB0,🮰,Navigation Arrow,navigation-arrow,,"triangle, arrow, solid, navigation",u1 FBB0,,129968
-noEntry,⛔,No Entry,no-entry,,"Icon, warning",no Entry,,9940
-GreekNu,Ν,nu,nu,,"Greek, Characters",GREEK CAPITAL LETTER NU,925,
-numbersign,#,Number Sign,number-sign,#,Character,numbersign,,35
-horizontalBlackOctagon,⯃,Octagon Solid,octagon-solid,octagon,"Polygon, octagon, solid",horizontal Black Octagon,,11203
-GreekOmega,Ω,omega,omega,,"Greek, Characters",GREEK CAPITAL LETTER OMEGA,937,
-GreekOmicron,Ο,omicron,omicron,,"Greek, Characters",GREEK CAPITAL LETTER OMICRON,927,
-oneDotOverTwoDots,⸫,one dot over two dots,one-dot-two-dots,one-two-dots,Asterisk,ONE DOT OVER TWO DOTS PUNCTUATION,11819,
-lock,🔒,Padlock,padlock,,"Icon, thing",lock,,128274
-whitePentagon,⬠,Pentagon Outline,pentagon-outline,,"pentagon, polygon, outline",white Pentagon,,11040
-blackPentagon,⬟,Pentagon Solid,pentagon-solid,pentagon,"pentagon, polygon, solid",black Pentagon,,11039
-turnedBlackPentagon,⯂,Pentagon Turned Solid,pentagon-turned-solid,,"pentagon, polygon, solid",turned Black Pentagon,,11202
-performingArts,🎭,Performing Arts,performing-arts,masks,"Icon, place, entertainment",performing Arts,,127917
-GreekPhi,Φ,phi,phi,,"Greek, Characters",GREEK CAPITAL LETTER PHI,934,
-GreekPi,Π,pi,pi,,"Greek, Characters",GREEK CAPITAL LETTER PI,928,
-pick,⛏,Pick,pick,,"Icon, thing, accessories",pick,,9935
-forkKnifePlate,🍽,Plate,plate,,"Icon, thing, activity",fork Knife Plate,,127869
-oncomingPoliceCar,🚔,Police car,police-car,,"Icon, transportation, vehicle",oncoming Police Car,,128660
-positionIndicator,⌖,Position,position,,"Circle, Mark",position Indicator,,8982
-prohibitedSign,🛇,Prohibited,prohibited,no,"Icon, warning",prohibited Sign,,128711
-filmProjector,📽,Projector,projector,,"Icon, thing, entertainment",film Projector,,128253
-GreekPsi,Ψ,psi,psi,,"Greek, Characters",GREEK CAPITAL LETTER PSI,936,
-blackPushpin,🖈,Push Pin,push-pin,pin,"Icon, thing",black Pushpin,,128392
-solidQuiltSquareOrnament,🙪,Quilt Square,quilt-square,,"Icon, symbol",solid Quilt Square Ornament,,128618
-racingCar,🏎,Race Car,race-car,,"Icon, transportation, vehicle",racing Car,,127950
-radioactive,☢,Radioactive,radioactive,,"Icon, warning",radioactive,,9762
-clockwiseRightAndLeftSemicircleArrows,🗘,Recycle,recycle,,"Circle, oval, arrow",clockwise Right And Left Semicircle Arrows,,128472
-GreekReference mark,※,reference mark,reference-mark,reference,Asterisk,REFERENCE MARK,8251,
-GreekRho,Ρ,rho,rho,,"Greek, Characters",GREEK CAPITAL LETTER RHO,929,
-reminderRibbon,🎗,Ribbon,ribbon,,"Icon, thing, accessories",reminder Ribbon,,127895
-upRocket,🙭,Rocket Ship,rocket-ship,rocket,"Icon, transportation, ship, spaceship, airplane",up Rocket,,128621
-whiteDiamondWithBlackVerySmallDiamond,🞚,Rotated Square with Diamond,rotated-square-diamond,,"lozenge, diamond, polygon, outline, square",white Diamond With Black Very Small Diamond,,128922
-GreekSan,Ϻ,san,san,,"Greek, Characters",GREEK CAPITAL LETTER SAN,1018,
-shamrock,☘,Shamrock,shamrock,,"Icon, plant, thing",shamrock,,9752
-shield,🛡,Shield,shield,,"Icon, thing",shield,,128737
-passengerShip,🛳,Ship,ship,passanger-ship,"Icon, transportation, ship, boat",passenger Ship,,128755
-GreekSho,Ϸ,sho,sho,,"Greek, Characters",GREEK CAPITAL LETTER SHO,1015,
-shoppingBags,🛍,Shopping Bags,shopping-bags,bags,"Icon, place, entertainment, activity",shopping Bags,,128717
-GreekSigma,Σ,sigma,sigma,,"Greek, Characters",GREEK CAPITAL LETTER SIGMA,931,
-skullAndCrossbones,☠,Skull and Crossbones Outline,skull-and-crossbones-outline,,"Icon, warning",skull And Crossbones,,9760
-blackSkullAndCrossbones,🕱,Skull and Crossbones Solid,skull-and-crossbones-solid,skull-and-crossbones,"Icon, warning",black Skull And Crossbones,,128369
-sleuthOrSpy,🕵,Sleuth,sleuth,spy,"Icon, person",sleuth Or Spy,,128373
-snowboarder,🏂,Snowboarder,snowboarder,,"Icon, activity, sports",snowboarder,,127938
-snowflake,❄,Snowflake,snowflake,,"Icon, thing",snowflake,,10052
-blackMediumSmallDiamond,🞙,Square Diamond,square-diamond,,"lozenge, diamond, polygon, solid, square",black Medium Small Diamond,,128921
-blackSmallDiamond,⬩,Square Diamond Small,square-diamond-small,,"lozenge, diamond, polygon, solid, square, bullet, small",black Small Diamond,,11049
-blackInWhiteDiamond,◈,Square Diamond with Square,square-diamond-square,,"lozenge, diamond, polygon, outline, square",black In White Diamond,,9672
-dottedSquare,⬚,Square Dotted,square-dotted,dotted-square,"square, polygon, outline",dotted Square,,11034
-hollowQuiltSquareOrnamentInBlackSquare,🙩,Square Large Solid,square-large-solid,,"square, polygon, solid",hollow Quilt Square Ornament In Black Square,,128617
-whiteLargeSquare,⬜,Square Outline,square-outline,,"square, polygon, outline",white Large Square,,11036
-boldWhiteSquare,🞐,Square Outline Bold,square-outline-bold,,"square, polygon, outline",bold White Square,,128912
-whiteSquareWithBlackSmallSquare,🞔,Square Outline With Square,square-outline-square,,"square, polygon, outline",white Square With Black Small Square,,128916
-mediumBlackSmallSquare,◾,Square Solid,square-solid,square,"square, polygon, solid",medium Black Small Square,,9726
-mediumBlackSquare,◼,Square Solid Medium,square-solid-medium,,"square, polygon, solid, medium",medium Black Square,,9724
-blackSmallSquare,▪,Square Solid Small,square-solid-small,,"square, polygon, bullet, solid, small",black Small Square,,9642
-stadium,🏟,Stadium,stadium,,"Icon, place, entertainment, sports",stadium,,127967
-whiteStar.circled,✪,Star Circle,star-circle,,"Star, circle",white Star.circled,,10026
-mediumEightPointedBlackStar,🟎,Star Eight Point,star-eight-point,,"Star, Asterisk",medium Eight Pointed Black Star,,128974
-heavyEightPointedBlackStar,🟏,Star Eight Point Bold,star-eight-point-bold,,"Star, Asterisk",heavy Eight Pointed Black Star,,128975
-eightPointedBlackStar,✴,Star Eight Point Line,star-eight-point-line,,"Star, Asterisk",eight Pointed Black Star,,10036
-eightPointedRectilinearBlackStar,✷,Star Eight Point Rectilinear,star-eight-point-rectilinear,,"Star, Asterisk",eight Pointed Rectilinear Black Star,,10039
-mediumFourPointedBlackStar,🟅,Star Four Point,star-four-point,,"Star, cusp, solid",medium Four Pointed Black Star,,128965
-fourPointedBlackStar,🟆,Star Four Point Bold,star-four-point-bold,,"Star, cusp, solid",four Pointed Black Star,,128966
-whitestar,☆,Star Outline,star-outline,white-star,"Star, outline",whitestar,,9734
-sixPointedBlackStar,✶,Star Six Pointed,star-six-pointed,,Star,six Pointed Black Star,,10038
-mediumSixPointedBlackStar,🟋,Star Six Pointed Medium,star-six-pointed-medium,,"Star, medium",medium Six Pointed Black Star,,128971
-blackSmallStar,⭑,Star Small Solid,star-small-solid,star,"Star, bullet, solid, small",black Small Star,,11089
-blackstar,★,Star Solid,star-solid,black-star,"Star, solid",blackstar,,9733
-mediumThreePointedBlackStar,🟁,Star Three Pointed,star-three-pointed,,Star,medium Three Pointed Black Star,,128961
-threePointedBlackStar,🟂,Star Three Pointed Bold,star-three-pointed-bold,,Star,three Pointed Black Star,,128962
-twelvePointedBlackStar,✹,Star Twelve Point,star-twelve-point,,"Star, Asterisk",twelve Pointed Black Star,,10041
-clubWhiteSuit,♧,Suit Club Outline,suit-club-outline,,"Icon, suits, outline",club White Suit,,9831
-clubBlackSuit,♣,Suit Club Solid,suit-club-solid,club,"Icon, suits, solid",club Black Suit,,9827
-diamondWhiteSuit,♢,Suit Diamond Outline,suit-diamond-outline,,"lozenge, diamond, polygon, outline, suits",diamond White Suit,,9826
-diamondBlackSuit,♦,Suit Diamond Solid,suit-diamond-solid,diamond,"lozenge, diamond, polygon, solid, suits",diamond Black Suit,,9830
-heartWhiteSuit,♡,Suit Heart Outline,suit-heart-outline,,"icon, suits, outline, Heart",heart White Suit,,9825
-heartBlackSuit,♥,Suit Heart Solid,suit-heart-solid,heart,"icon, suits, solid, Heart",heart Black Suit,,9829
-spadeWhiteSuit,♤,Suit Spade Outline,suit-spade-outline,,"Icon, suits, outline",spade White Suit,,9828
-spadeBlackSuit,♠,Suit Spade Solid,suit-spade-solid,spade,"Icon, suits, solid",spade Black Suit,,9824
+leftMagnifyingGlass,🔍,Magnifying Glass,magnifying-glass,,"icon,thing,activity",left Magnifying Glass,,128269
+closedMailboxLoweredFlag,📪,Mailbox Closed Lowered Flag,mailbox-closed-lowered-flag,mailbox-closed,"icon,thing,postal",closed Mailbox Lowered Flag,,128234
+closedMailboxRaisedFlag,📫,Mailbox Closed Raised Flag,mailbox-closed-raised-flag,,"icon,thing,postal",closed Mailbox Raised Flag,,128235
+openMailboxLoweredFlag,📭,Mailbox Open Lowered Flag,mailbox-open-lowered-flag,mailbox,"icon,thing,postal",open Mailbox Lowered Flag,,128237
+openMailboxRaisedFlag,📬,Mailbox Open Raised Flag,mailbox-open-raised-flag,mailbox-open,"icon,thing,postal",open Mailbox Raised Flag,,128236
+mensSymbol,🚹,Man,man,,"icon,person",mens Symbol,,128697
+militaryMedal,🎖,Medal,medal,,"icon,thing,accessories",military Medal,,127894
+metro,🚇,Metro Sign,metro-sign,,"icon,transportation,circle",metro,,128647
+upPointingMilitaryAirplane,🛦,Military Airplane,military-airplane,,"icon,transportation,airplane",up Pointing Military Airplane,,128742
+moneyBag,💰,Money Bag,money-bag,,"icon,thing,place",money Bag,,128176
+lastQuarterMoonFace,🌜,Moon Face,moon-face,,"icon,thing,activity",last Quarter Moon Face,,127772
+motorBoat,🛥,Motor Boat,motor-boat,boat,"icon,transportation,vehicle,boat",motor Boat,,128741
+racingMotorcycle,🏍,Motorcycle,motorcycle,,"icon,transportation,vehicle",racing Motorcycle,,127949
+snowCappedMountain,🏔,Mountains,mountains,,"icon,place,entertainment",snow Capped Mountain,,127956
+GreekMu,Μ,mu,mu,,"greek,characters",GREEK CAPITAL LETTER MU,924,
+beamedAscendingMusicalNotes,🎜,Music Note Ascending,music-note-asc,,"icon,thing,entertainment",beamed Ascending Musical Notes,,127900
+beamedDescendingMusicalNotes,🎝,Music Note Descending,music-note-desc,,"icon,thing,entertainment",beamed Descending Musical Notes,,127901
+nationalPark,🏞,National Park,national-park,,"icon,place,entertainment",national Park,,127966
+u1FBB0,🮰,Navigation Arrow,navigation-arrow,,"triangle,arrow,solid,navigation",u1 FBB0,,129968
+noEntry,⛔,No Entry,no-entry,,"icon,warning",no Entry,,9940
+GreekNu,Ν,nu,nu,,"greek,characters",GREEK CAPITAL LETTER NU,925,
+numbersign,#,Number Sign,number-sign,#,character,numbersign,,35
+horizontalBlackOctagon,⯃,Octagon Solid,octagon-solid,octagon,"polygon,octagon,solid",horizontal Black Octagon,,11203
+GreekOmega,Ω,omega,omega,,"greek,characters",GREEK CAPITAL LETTER OMEGA,937,
+GreekOmicron,Ο,omicron,omicron,,"greek,characters",GREEK CAPITAL LETTER OMICRON,927,
+oneDotOverTwoDots,⸫,one dot over two dots,one-dot-two-dots,one-two-dots,asterisk,ONE DOT OVER TWO DOTS PUNCTUATION,11819,
+lock,🔒,Padlock,padlock,,"icon,thing",lock,,128274
+whitePentagon,⬠,Pentagon Outline,pentagon-outline,,"pentagon,polygon,outline",white Pentagon,,11040
+blackPentagon,⬟,Pentagon Solid,pentagon-solid,pentagon,"pentagon,polygon,solid",black Pentagon,,11039
+turnedBlackPentagon,⯂,Pentagon Turned Solid,pentagon-turned-solid,,"pentagon,polygon,solid",turned Black Pentagon,,11202
+performingArts,🎭,Performing Arts,performing-arts,masks,"icon,place,entertainment",performing Arts,,127917
+GreekPhi,Φ,phi,phi,,"greek,characters",GREEK CAPITAL LETTER PHI,934,
+GreekPi,Π,pi,pi,,"greek,characters",GREEK CAPITAL LETTER PI,928,
+pick,⛏,Pick,pick,,"icon,thing,accessories",pick,,9935
+forkKnifePlate,🍽,Plate,plate,,"icon,thing,activity",fork Knife Plate,,127869
+oncomingPoliceCar,🚔,Police car,police-car,,"icon,transportation,vehicle",oncoming Police Car,,128660
+positionIndicator,⌖,Position,position,,"circle,mark",position Indicator,,8982
+prohibitedSign,🛇,Prohibited,prohibited,no,"icon,warning",prohibited Sign,,128711
+filmProjector,📽,Projector,projector,,"icon,thing,entertainment",film Projector,,128253
+GreekPsi,Ψ,psi,psi,,"greek,characters",GREEK CAPITAL LETTER PSI,936,
+blackPushpin,🖈,Push Pin,push-pin,pin,"icon,thing",black Pushpin,,128392
+solidQuiltSquareOrnament,🙪,Quilt Square,quilt-square,,"icon,symbol",solid Quilt Square Ornament,,128618
+racingCar,🏎,Race Car,race-car,,"icon,transportation,vehicle",racing Car,,127950
+radioactive,☢,Radioactive,radioactive,,"icon,warning",radioactive,,9762
+clockwiseRightAndLeftSemicircleArrows,🗘,Recycle,recycle,,"circle,oval,arrow",clockwise Right And Left Semicircle Arrows,,128472
+GreekReference mark,※,reference mark,reference-mark,reference,asterisk,REFERENCE MARK,8251,
+GreekRho,Ρ,rho,rho,,"greek,characters",GREEK CAPITAL LETTER RHO,929,
+reminderRibbon,🎗,Ribbon,ribbon,,"icon,thing,accessories",reminder Ribbon,,127895
+upRocket,🙭,Rocket Ship,rocket-ship,rocket,"icon,transportation,ship,spaceship,airplane",up Rocket,,128621
+whiteDiamondWithBlackVerySmallDiamond,🞚,Rotated Square with Diamond,rotated-square-diamond,,"lozenge,diamond,polygon,outline,square",white Diamond With Black Very Small Diamond,,128922
+GreekSan,Ϻ,san,san,,"greek,characters",GREEK CAPITAL LETTER SAN,1018,
+shamrock,☘,Shamrock,shamrock,,"icon,plant,thing",shamrock,,9752
+shield,🛡,Shield,shield,,"icon,thing",shield,,128737
+passengerShip,🛳,Ship,ship,passanger-ship,"icon,transportation,ship,boat",passenger Ship,,128755
+GreekSho,Ϸ,sho,sho,,"greek,characters",GREEK CAPITAL LETTER SHO,1015,
+shoppingBags,🛍,Shopping Bags,shopping-bags,bags,"icon,place,entertainment,activity",shopping Bags,,128717
+GreekSigma,Σ,sigma,sigma,,"greek,characters",GREEK CAPITAL LETTER SIGMA,931,
+skullAndCrossbones,☠,Skull and Crossbones Outline,skull-and-crossbones-outline,,"icon,warning",skull And Crossbones,,9760
+blackSkullAndCrossbones,🕱,Skull and Crossbones Solid,skull-and-crossbones-solid,skull-and-crossbones,"icon,warning",black Skull And Crossbones,,128369
+sleuthOrSpy,🕵,Sleuth,sleuth,spy,"icon,person",sleuth Or Spy,,128373
+snowboarder,🏂,Snowboarder,snowboarder,,"icon,activity,sports",snowboarder,,127938
+snowflake,❄,Snowflake,snowflake,,"icon,thing",snowflake,,10052
+blackMediumSmallDiamond,🞙,Square Diamond,square-diamond,,"lozenge,diamond,polygon,solid,square",black Medium Small Diamond,,128921
+blackSmallDiamond,⬩,Square Diamond Small,square-diamond-small,,"lozenge,diamond,polygon,solid,square,bullet,small",black Small Diamond,,11049
+blackInWhiteDiamond,◈,Square Diamond with Square,square-diamond-square,,"lozenge,diamond,polygon,outline,square",black In White Diamond,,9672
+dottedSquare,⬚,Square Dotted,square-dotted,dotted-square,"square,polygon,outline",dotted Square,,11034
+hollowQuiltSquareOrnamentInBlackSquare,🙩,Square Large Solid,square-large-solid,,"square,polygon,solid",hollow Quilt Square Ornament In Black Square,,128617
+whiteLargeSquare,⬜,Square Outline,square-outline,,"square,polygon,outline",white Large Square,,11036
+boldWhiteSquare,🞐,Square Outline Bold,square-outline-bold,,"square,polygon,outline",bold White Square,,128912
+whiteSquareWithBlackSmallSquare,🞔,Square Outline With Square,square-outline-square,,"square,polygon,outline",white Square With Black Small Square,,128916
+mediumBlackSmallSquare,◾,Square Solid,square-solid,square,"square,polygon,solid",medium Black Small Square,,9726
+mediumBlackSquare,◼,Square Solid Medium,square-solid-medium,,"square,polygon,solid,medium",medium Black Square,,9724
+blackSmallSquare,▪,Square Solid Small,square-solid-small,,"square,polygon,bullet,solid,small",black Small Square,,9642
+stadium,🏟,Stadium,stadium,,"icon,place,entertainment,sports",stadium,,127967
+whiteStar.circled,✪,Star Circle,star-circle,,"star,circle",white Star.circled,,10026
+mediumEightPointedBlackStar,🟎,Star Eight Point,star-eight-point,,"star,asterisk",medium Eight Pointed Black Star,,128974
+heavyEightPointedBlackStar,🟏,Star Eight Point Bold,star-eight-point-bold,,"star,asterisk",heavy Eight Pointed Black Star,,128975
+eightPointedBlackStar,✴,Star Eight Point Line,star-eight-point-line,,"star,asterisk",eight Pointed Black Star,,10036
+eightPointedRectilinearBlackStar,✷,Star Eight Point Rectilinear,star-eight-point-rectilinear,,"star,asterisk",eight Pointed Rectilinear Black Star,,10039
+mediumFourPointedBlackStar,🟅,Star Four Point,star-four-point,,"star,cusp,solid",medium Four Pointed Black Star,,128965
+fourPointedBlackStar,🟆,Star Four Point Bold,star-four-point-bold,,"star,cusp,solid",four Pointed Black Star,,128966
+whitestar,☆,Star Outline,star-outline,white-star,"star,outline",whitestar,,9734
+sixPointedBlackStar,✶,Star Six Pointed,star-six-pointed,,star,six Pointed Black Star,,10038
+mediumSixPointedBlackStar,🟋,Star Six Pointed Medium,star-six-pointed-medium,,"star,medium",medium Six Pointed Black Star,,128971
+blackSmallStar,⭑,Star Small Solid,star-small-solid,star,"star,bullet,solid,small",black Small Star,,11089
+blackstar,★,Star Solid,star-solid,black-star,"star,solid",blackstar,,9733
+mediumThreePointedBlackStar,🟁,Star Three Pointed,star-three-pointed,,star,medium Three Pointed Black Star,,128961
+threePointedBlackStar,🟂,Star Three Pointed Bold,star-three-pointed-bold,,star,three Pointed Black Star,,128962
+twelvePointedBlackStar,✹,Star Twelve Point,star-twelve-point,,"star,asterisk",twelve Pointed Black Star,,10041
+clubWhiteSuit,♧,Suit Club Outline,suit-club-outline,,"icon,suits,outline",club White Suit,,9831
+clubBlackSuit,♣,Suit Club Solid,suit-club-solid,club,"icon,suits,solid",club Black Suit,,9827
+diamondWhiteSuit,♢,Suit Diamond Outline,suit-diamond-outline,,"lozenge,diamond,polygon,outline,suits",diamond White Suit,,9826
+diamondBlackSuit,♦,Suit Diamond Solid,suit-diamond-solid,diamond,"lozenge,diamond,polygon,solid,suits",diamond Black Suit,,9830
+heartWhiteSuit,♡,Suit Heart Outline,suit-heart-outline,,"icon,suits,outline,heart",heart White Suit,,9825
+heartBlackSuit,♥,Suit Heart Solid,suit-heart-solid,heart,"icon,suits,solid,heart",heart Black Suit,,9829
+spadeWhiteSuit,♤,Suit Spade Outline,suit-spade-outline,,"icon,suits,outline",spade White Suit,,9828
+spadeBlackSuit,♠,Suit Spade Solid,suit-spade-solid,spade,"icon,suits,solid",spade Black Suit,,9824
 whiteSun,🌣,Sun Outline,sun-outline,,sun,white Sun,,127779
 blackSunWithRays,☀,Sun Rays,sun-rays,sun,sun,black Sun With Rays,,9728
 sunWithRays,☼,Sun Rays Outline,sun-rays-outline,,sun,sun With Rays,,9788
-sunSymbol,☉,Sun Symbol,sun-symbol,,"sun, circle",sun Symbol,,9737
-darkSunglasses,🕶,Sun-glasses,sun-glasses,sunglasses,"Icon, thing, accessories",dark Sunglasses,,128374
-surfer,🏄,Surfer,surfer,,"Icon, activity, sports",surfer,,127940
-swimmer,🏊,Swimmer,swimmer,,"Icon, activity, sports",swimmer,,127946
-GreekTau,Τ,tau,tau,,"Greek, Characters",GREEK CAPITAL LETTER TAU,932,
-whitetelephone,☏,Telephone Rotary Outline,telephone-rotary-outline,,"Icon, thing, phone, outline",whitetelephone,,9743
-telephoneblack,☎,Telephone Rotary Solid,telephone-rotary-solid,telephone-rotary,"Icon, thing, phone, solid",telephoneblack,,9742
-telephoneLocationSign,✆,Telephone Sign,telephone-sign,,"Icon, thing, phone, circle",telephone Location Sign,,9990
-whiteTouchtoneTelephone,🕾,Telephone Touch Outline,telephone-touch-outline,,"Icon, thing, phone, outline",white Touchtone Telephone,,128382
-blackTouchtoneTelephone,🕿,Telephone Touch Solid,telephone-touch-solid,telephone,"Icon, thing, phone, solid",black Touchtone Telephone,,128383
-GreekTheta,Θ,theta,theta,,"Greek, Characters",GREEK CAPITAL LETTER THETA,920,
-reversedThumbsDownSign,🖓,Thumbs Down,thumbs-down,,"Icon, pointing, thumbs, outline, down",reversed Thumbs Down Sign,,128403
-reversedThumbsUpSign,🖒,Thumbs Up,thumbs-up,,"Icon, pointing, thumbs, outline, up",reversed Thumbs Up Sign,,128402
-admissionTickets,🎟,ticket,ticket,admission-tickets,"Icon, activity, entertainment",admission Tickets,,127903
-triangleWithRoundedCorners,🛆,Triangle Outline,triangle-outline,,"triangle, polygon, outline, up",triangle With Rounded Corners,,128710
-blackDownPointingIsoscelesRightTriangle,🞃,Triangle Down,triangle-down,,"triangle, polygon, solid, down, Isosceles",black Down Pointing Isosceles Right Triangle,,128899
-downTriangleArrowhead,🢓,Triangle Down Small,triangle-down-small,,"triangle, polygon, solid, bullet, down, Equilateral, small ",down Triangle Arrowhead,,129171
-blackMediumDownTriangleCentred,⯆,Triangle Equilateral Down,triangle-equilateral-down,,"triangle, polygon, solid, down, Equilateral ",black Medium Down Triangle Centred,,11206
-downBlackTriangle,▼,Triangle Equilateral Down Medium,triangle-equilateral-down-medium,,"triangle, polygon, solid, Equilateral, medium, down",down Black Triangle,,9660
-blackMediumLeftTriangleCentred,⯇,Triangle Equilateral Left,triangle-equilateral-left,,"triangle, polygon, solid, left, Equilateral ",black Medium Left Triangle Centred,,11207
-leftBlackTriangle,◀,Triangle Equilateral Left Medium,triangle-equilateral-left-medium,,"triangle, polygon, solid, Equilateral, medium, left",left Black Triangle,,9664
-blackMediumRightTriangleCentred,⯈,Triangle Equilateral Right,triangle-equilateral-right,,"triangle, polygon, solid, right, Equilateral ",black Medium Right Triangle Centred,,11208
-rightBlackTriangle,▶,Triangle Equilateral Right Medium,triangle-equilateral-right-medium,,"triangle, polygon, solid, Equilateral, medium, right",right Black Triangle,,9654
-blackLeftPointingIsoscelesRightTriangle,🞀,Triangle Left,triangle-left,,"triangle, polygon, solid, left, Isosceles",black Left Pointing Isosceles Right Triangle,,128896
-leftTriangleArrowhead,🢐,Triangle Left Small,triangle-left-small,,"triangle, polygon, solid, bullet, left, Equilateral, small",left Triangle Arrowhead,,129168
-blackRightPointingIsoscelesRightTriangle,🞂,Triangle Right,triangle-right,,"triangle, polygon, solid, right, Isosceles",black Right Pointing Isosceles Right Triangle,,128898
-rightTriangleArrowhead,🢒,Triangle Right Small,triangle-right-small,,"triangle, polygon, solid, bullet, right, equilateral, small",right Triangle Arrowhead,,129170
-u1FBBF,🮿,Triangle Square,triangle-square,,"Icon, Square, Triangle, polygon",u1 FBBF,,129983
-blackUpPointingIsoscelesRightTriangle,🞁,Triangle Up,triangle-up,,"triangle, polygon, solid, up, Isosceles",black Up Pointing Isosceles Right Triangle,,128897
-blackMediumUpTriangleCentred,⯅,Triangle Equilateral Up,triangle-equilateral-up,,"triangle, polygon, solid, up, Equilateral",black Medium Up Triangle Centred,,11205
-downWhiteTriangle,▽,Triangle Down Outline,triangle-down-outline,,"triangle, polygon, outline, Equilateral, down",down White Triangle,,9661
-upWhiteTriangle,△,Triangle Up Outline,triangle-up-outline,,"triangle, polygon, outline, Equilateral, up",up White Triangle,,9651
-upTriangleArrowhead,🢑,Triangle Up Small,triangle-up-small,triangle,"triangle, polygon, solid, bullet, up, small",up Triangle Arrowhead,,129169
-upBlackTriangle,▲,Triangle Up Medium,triangle-up-medium,,"triangle, polygon, solid, up",up Black Triangle,,9650
-triangularBullet,‣,triangular bullet,triangular-bullet,,"Triangle, Bullet",TRIANGULAR BULLET,8227,
-u1FB9B,🮛,Triangular Half Block Left Right,triangular-half-block-left-right,,"triangle, solid, left, right",u1 FB9 B,,129947
-u1FB9A,🮚,Triangular Half Block Up Down,triangular-half-block-up-down,,"triangle, solid, up, down",u1 FB9 A,,129946
-trophy,🏆,Trophy,trophy,,"Icon, thing",trophy,,127942
-blackTruck,⛟,Truck,truck,,"Icon, transportation, vehicle",black Truck,,9951
-television,📺,Television,television,tv,"Icon, thing, activity",television,,128250
-twoDotsOverOneDot,⸪,two dots over one dot,two-dots-one-dot,two-one-dots,Asterisk,TWO DOTS OVER ONE DOT PUNCTUATION,11818,
-GreekUpsilon,Υ,upsilon,upsilon,,"Greek, Characters",GREEK CAPITAL LETTER UPSILON,933,
-u1FBBB,🮻,Voided Greek Cross,voided-greek-cross,greek-cross,"Icon, cross, outline",u1 FBBB,,129979
-warningSign,⚠,Warning Sign,warning-sign,warning,"Icon, warning",warning Sign,,9888
-weightLifter,🏋,Weight Lifter,weight-lifter,,"Icon, person, activity",weight Lifter,,127947
-wheelchairSymbol,♿,Wheelchair,wheelchair,,"Icon, person",wheelchair Symbol,,9855
-womensSymbol,🚺,Woman,woman,,"Icon, person",womens Symbol,,128698
-cancellationX,🗙,X,x,,"Mark, X",cancellation X,,128473
-crossingLanes.circled,⛒,X Circled,x-circled,crossing-lanes,"Circle, X",crossing Lanes.circled,,9938
-ballotX,✗,X Marker,x-marker,ballot-x,"Mark, X",ballot X,,10007
-veryHeavySaltire,🞭,X Bold,x-bold,saltire,"Mark, X",very Heavy Saltire,,128941
-heavyBallotX,✘,X Marker Bold,x-marker-bold,,"Mark, X",heavy Ballot X,,10008
-u1FBC0,🯀,X Outline,x-outline,,"Mark, X",u1 FBC0,,129984
-ballotBoldScriptX,🗶,X Script Bold,x-script-bold,,"Mark, X",ballot Bold Script X,,128502
-GreekXi,Ξ,xi,xi,,"Greek, Characters",GREEK CAPITAL LETTER XI,926,
-latinLetterOWithStroke,Ø,Zero,zero,0,Character,LATIN CAPITAL LETTER O WITH STROKE,216,
-GreekZeta,Ζ,zeta,zeta,,"Greek, Characters",GREEK CAPITAL LETTER ZETA,918,
+sunSymbol,☉,Sun Symbol,sun-symbol,,"sun,circle",sun Symbol,,9737
+darkSunglasses,🕶,Sun-glasses,sun-glasses,sunglasses,"icon,thing,accessories",dark Sunglasses,,128374
+surfer,🏄,Surfer,surfer,,"icon,activity,sports",surfer,,127940
+swimmer,🏊,Swimmer,swimmer,,"icon,activity,sports",swimmer,,127946
+GreekTau,Τ,tau,tau,,"greek,characters",GREEK CAPITAL LETTER TAU,932,
+whitetelephone,☏,Telephone Rotary Outline,telephone-rotary-outline,,"icon,thing,phone,outline",whitetelephone,,9743
+telephoneblack,☎,Telephone Rotary Solid,telephone-rotary-solid,telephone-rotary,"icon,thing,phone,solid",telephoneblack,,9742
+telephoneLocationSign,✆,Telephone Sign,telephone-sign,,"icon,thing,phone,circle",telephone Location Sign,,9990
+whiteTouchtoneTelephone,🕾,Telephone Touch Outline,telephone-touch-outline,,"icon,thing,phone,outline",white Touchtone Telephone,,128382
+blackTouchtoneTelephone,🕿,Telephone Touch Solid,telephone-touch-solid,telephone,"icon,thing,phone,solid",black Touchtone Telephone,,128383
+GreekTheta,Θ,theta,theta,,"greek,characters",GREEK CAPITAL LETTER THETA,920,
+reversedThumbsDownSign,🖓,Thumbs Down,thumbs-down,,"icon,pointing,thumbs,outline,down",reversed Thumbs Down Sign,,128403
+reversedThumbsUpSign,🖒,Thumbs Up,thumbs-up,,"icon,pointing,thumbs,outline,up",reversed Thumbs Up Sign,,128402
+admissionTickets,🎟,ticket,ticket,admission-tickets,"icon,activity,entertainment",admission Tickets,,127903
+triangleWithRoundedCorners,🛆,Triangle Outline,triangle-outline,,"triangle,polygon,outline,up",triangle With Rounded Corners,,128710
+blackDownPointingIsoscelesRightTriangle,🞃,Triangle Down,triangle-down,,"triangle,polygon,solid,down,isosceles",black Down Pointing Isosceles Right Triangle,,128899
+downTriangleArrowhead,🢓,Triangle Down Small,triangle-down-small,,"triangle,polygon,solid,bullet,down,equilateral,small",down Triangle Arrowhead,,129171
+blackMediumDownTriangleCentred,⯆,Triangle Equilateral Down,triangle-equilateral-down,,"triangle,polygon,solid,down,equilateral",black Medium Down Triangle Centred,,11206
+downBlackTriangle,▼,Triangle Equilateral Down Medium,triangle-equilateral-down-medium,,"triangle,polygon,solid,equilateral,medium,down",down Black Triangle,,9660
+blackMediumLeftTriangleCentred,⯇,Triangle Equilateral Left,triangle-equilateral-left,,"triangle,polygon,solid,left,equilateral",black Medium Left Triangle Centred,,11207
+leftBlackTriangle,◀,Triangle Equilateral Left Medium,triangle-equilateral-left-medium,,"triangle,polygon,solid,equilateral,medium,left",left Black Triangle,,9664
+blackMediumRightTriangleCentred,⯈,Triangle Equilateral Right,triangle-equilateral-right,,"triangle,polygon,solid,right,equilateral",black Medium Right Triangle Centred,,11208
+rightBlackTriangle,▶,Triangle Equilateral Right Medium,triangle-equilateral-right-medium,,"triangle,polygon,solid,equilateral,medium,right",right Black Triangle,,9654
+blackLeftPointingIsoscelesRightTriangle,🞀,Triangle Left,triangle-left,,"triangle,polygon,solid,left,isosceles",black Left Pointing Isosceles Right Triangle,,128896
+leftTriangleArrowhead,🢐,Triangle Left Small,triangle-left-small,,"triangle,polygon,solid,bullet,left,equilateral,small",left Triangle Arrowhead,,129168
+blackRightPointingIsoscelesRightTriangle,🞂,Triangle Right,triangle-right,,"triangle,polygon,solid,right,isosceles",black Right Pointing Isosceles Right Triangle,,128898
+rightTriangleArrowhead,🢒,Triangle Right Small,triangle-right-small,,"triangle,polygon,solid,bullet,right,equilateral,small",right Triangle Arrowhead,,129170
+u1FBBF,🮿,Triangle Square,triangle-square,,"icon,square,triangle,polygon",u1 FBBF,,129983
+blackUpPointingIsoscelesRightTriangle,🞁,Triangle Up,triangle-up,,"triangle,polygon,solid,up,isosceles",black Up Pointing Isosceles Right Triangle,,128897
+blackMediumUpTriangleCentred,⯅,Triangle Equilateral Up,triangle-equilateral-up,,"triangle,polygon,solid,up,equilateral",black Medium Up Triangle Centred,,11205
+downWhiteTriangle,▽,Triangle Down Outline,triangle-down-outline,,"triangle,polygon,outline,equilateral,down",down White Triangle,,9661
+upWhiteTriangle,△,Triangle Up Outline,triangle-up-outline,,"triangle,polygon,outline,equilateral,up",up White Triangle,,9651
+upTriangleArrowhead,🢑,Triangle Up Small,triangle-up-small,triangle,"triangle,polygon,solid,bullet,up,small",up Triangle Arrowhead,,129169
+upBlackTriangle,▲,Triangle Up Medium,triangle-up-medium,,"triangle,polygon,solid,up",up Black Triangle,,9650
+triangularBullet,‣,triangular bullet,triangular-bullet,,"triangle,bullet",TRIANGULAR BULLET,8227,
+u1FB9B,🮛,Triangular Half Block Left Right,triangular-half-block-left-right,,"triangle,solid,left,right",u1 FB9 B,,129947
+u1FB9A,🮚,Triangular Half Block Up Down,triangular-half-block-up-down,,"triangle,solid,up,down",u1 FB9 A,,129946
+trophy,🏆,Trophy,trophy,,"icon,thing",trophy,,127942
+blackTruck,⛟,Truck,truck,,"icon,transportation,vehicle",black Truck,,9951
+television,📺,Television,television,tv,"icon,thing,activity",television,,128250
+twoDotsOverOneDot,⸪,two dots over one dot,two-dots-one-dot,two-one-dots,asterisk,TWO DOTS OVER ONE DOT PUNCTUATION,11818,
+GreekUpsilon,Υ,upsilon,upsilon,,"greek,characters",GREEK CAPITAL LETTER UPSILON,933,
+u1FBBB,🮻,Voided Greek Cross,voided-greek-cross,greek-cross,"icon,cross,outline",u1 FBBB,,129979
+warningSign,⚠,Warning Sign,warning-sign,warning,"icon,warning",warning Sign,,9888
+weightLifter,🏋,Weight Lifter,weight-lifter,,"icon,person,activity",weight Lifter,,127947
+wheelchairSymbol,♿,Wheelchair,wheelchair,,"icon,person",wheelchair Symbol,,9855
+womensSymbol,🚺,Woman,woman,,"icon,person",womens Symbol,,128698
+cancellationX,🗙,X,x,,"mark,x",cancellation X,,128473
+crossingLanes.circled,⛒,X Circled,x-circled,crossing-lanes,"circle,x",crossing Lanes.circled,,9938
+ballotX,✗,X Marker,x-marker,ballot-x,"mark,x",ballot X,,10007
+veryHeavySaltire,🞭,X Bold,x-bold,saltire,"mark,x",very Heavy Saltire,,128941
+heavyBallotX,✘,X Marker Bold,x-marker-bold,,"mark,x",heavy Ballot X,,10008
+u1FBC0,🯀,X Outline,x-outline,,"mark,x",u1 FBC0,,129984
+ballotBoldScriptX,🗶,X Script Bold,x-script-bold,,"mark,x",ballot Bold Script X,,128502
+GreekXi,Ξ,xi,xi,,"greek,characters",GREEK CAPITAL LETTER XI,926,
+latinLetterOWithStroke,Ø,Zero,zero,0,character,LATIN CAPITAL LETTER O WITH STROKE,216,
+GreekZeta,Ζ,zeta,zeta,,"greek,characters",GREEK CAPITAL LETTER ZETA,918,
 smiley,☺︎,Smiley,smiley,,icon,Smiley,,

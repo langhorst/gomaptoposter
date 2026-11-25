@@ -783,9 +783,9 @@ func listMarks(args []string) error {
 }
 
 func writeMarkList(items []mark.Symbol, format string) error {
-	fields := []string{"name", "symbol", "description", "argument", "alt argument", "group", "spaced_name", "decimal", "unicode_number"}
+	fields := []string{"symbol", "argument", "alt argument", "groups", "name", "description"}
 	values := func(s mark.Symbol) []string {
-		return []string{s.Name, s.Glyph, s.Description, s.Argument, s.AltArgument, strings.Join(s.Groups, ", "), s.SpacedName, s.Decimal, s.UnicodeNumber}
+		return []string{s.Glyph, s.Argument, s.AltArgument, strings.Join(s.Groups, ", "), s.Name, s.Description}
 	}
 	switch format {
 	case "csv":
@@ -804,7 +804,7 @@ func writeMarkList(items []mark.Symbol, format string) error {
 		fmt.Println("| " + strings.Join(fields, " | ") + " |")
 		separator := make([]string, len(fields))
 		for i := range separator {
-			separator[i] = "---"
+			separator[i] = strings.Repeat("-", len(fields[i]))
 		}
 		fmt.Println("| " + strings.Join(separator, " | ") + " |")
 		for _, item := range items {
@@ -816,9 +816,9 @@ func writeMarkList(items []mark.Symbol, format string) error {
 		}
 		return nil
 	default:
-		fmt.Printf("%-28s %-4s %-28s %-28s %-24s %s\n", "argument", "mark", "name", "alt argument", "group", "description")
+		fmt.Printf("%-4s %-35s %-20s %-55s %-45s %s\n", "mark", "argument", "alt argument", "groups", "name", "description")
 		for _, item := range items {
-			fmt.Printf("%-28s %-4s %-28s %-28s %-24s %s\n", item.Argument, item.Glyph, item.Name, item.AltArgument, strings.Join(item.Groups, ","), item.Description)
+			fmt.Printf("%-4s %-35s %-20s %-55s %-45s %s\n", item.Glyph, item.Argument, item.AltArgument, strings.Join(item.Groups, ","), item.Name, item.Description)
 		}
 		return nil
 	}
