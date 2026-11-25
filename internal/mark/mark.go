@@ -84,7 +84,7 @@ func loadSymbols() (*Catalog, error) {
 	if err != nil {
 		return nil, fmt.Errorf("reading embedded symbol header: %w", err)
 	}
-	want := []string{"name", "Symbol", "Description", "Argument", "Alt Argument", "Group", "spaced_name", "Decimal", "unicode_number"}
+	want := []string{"Name", "Symbol", "Description", "Argument", "Alt Argument", "Group", "Spaced Name", "Decimal", "Unicode Number"}
 	if !reflectStrings(header, want) {
 		return nil, fmt.Errorf("invalid embedded symbol header %q", header)
 	}
