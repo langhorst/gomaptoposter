@@ -42,6 +42,12 @@ go build -o gomaptoposter .
 
 # List themes
 ./gomaptoposter --list-themes
+./gomaptoposter theme list
+
+# Explicit poster generation and command help
+./gomaptoposter generate -c "New York" -C "USA"
+./gomaptoposter help theme
+./gomaptoposter theme --help
 
 # Search mark symbols
 ./gomaptoposter mark list --search arrow
@@ -50,6 +56,12 @@ go build -o gomaptoposter .
 ./gomaptoposter theme add --create my-theme.json
 ./gomaptoposter theme export noir > noir.json
 ./gomaptoposter font list --search "Roboto"
+
+# Save and inspect generation settings
+./gomaptoposter settings save --city "Paris" --country "France" --create
+./gomaptoposter settings show
+./gomaptoposter settings export --output settings.json
+./gomaptoposter settings delete distance
 ```
 
 Settings are loaded from the platform application-data directory by default.
@@ -158,6 +170,8 @@ not yet exist.
 Available action arguments are:
 
 ```text
+generate [poster options]
+theme list [--themes-dir DIR] [--config-file FILE|--config-dir DIR]
 theme add <file-or-directory> [--themes-dir DIR] [--overwrite] [--create]
 theme export <name> [--output FILE] [--theme-location SOURCE]
 font list [--search TEXT]
@@ -168,7 +182,15 @@ mark list [--search TEXT] [--name TEXT] [--description TEXT]
           [--config-file FILE|--config-dir DIR]
 mark favorite add <symbol>... [--config-file FILE|--config-dir DIR] [--create]
 mark favorite remove <symbol>... [--config-file FILE|--config-dir DIR] [--create]
+settings save [poster options]
+settings show [--config-file FILE|--config-dir DIR]
+settings export [--output FILE] [--overwrite]
+settings delete <item>... [--config-file FILE|--config-dir DIR]
+help [generate|theme|font|mark|settings]
 ```
+
+The flag-only poster syntax remains supported. `help <command>`, `<command>
+help`, and `<command> -h`/`--help` show command-specific usage.
 
 Recent sort values are `count-desc`, `count-asc`, `recent-desc`, `recent-asc`,
 `used-desc`, and `used-asc`; `--sort` is only valid with `--recents`.

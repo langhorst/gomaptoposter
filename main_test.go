@@ -137,6 +137,115 @@ func TestParseArgsFeatureFlags(t *testing.T) {
 	}
 }
 
+func TestSettingsActions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := saveSettingsAction([]string{
+		"--config-file", path, "--create", "--city", "Paris", "--country", "France",
+		"--distance", "12000", "--all-themes", "--font-family", "Noto Sans",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	settings, found, err := config.Load(path, true)
+	if err != nil || !found {
+		t.Fatalf("saved settings = %#v, found=%v, err=%v", settings, found, err)
+	}
+	if settings.City != "Paris" || settings.Distance != 12000 || !settings.AllThemes {
+		t.Fatalf("unexpected saved settings: %#v", settings)
+	}
+
+	oldArgv := os.Args
+	os.Args = []string{"custom-poster"}
+	t.Cleanup(func() { os.Args = oldArgv })
+	output, err := captureMainOutput(t, func() error {
+		return showSettingsAction([]string{"--config-file", path})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, expected := range []string{"Saved settings:", "distance", "12000", "custom-poster", "--all-themes"} {
+		if !strings.Contains(output, expected) {
+			t.Errorf("show output missing %q: %s", expected, output)
+		}
+	}
+
+	exportPath := filepath.Join(t.TempDir(), "export.json")
+	if err := exportSettingsAction([]string{"--config-file", path, "--output", exportPath}); err != nil {
+		t.Fatal(err)
+	}
+	if err := exportSettingsAction([]string{"--config-file", path, "--output", exportPath}); err == nil {
+		t.Fatal("expected export overwrite error")
+	}
+	if err := exportSettingsAction([]string{"--config-file", path, "--output", exportPath, "--overwrite"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := deleteSettingsAction([]string{"distance", "all-themes", "--config-file", path}); err != nil {
+		t.Fatal(err)
+	}
+	settings, _, err = config.Load(path, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.Distance != 0 || settings.AllThemes {
+		t.Fatalf("deleted settings retained values: %#v", settings)
+	}
+}
+
+func TestSettingsActionsRequireExistingConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "missing.json")
+	if err := showSettingsAction([]string{"--config-file", path}); err == nil {
+		t.Fatal("expected missing config error from show")
+	}
+	if err := exportSettingsAction([]string{"--config-file", path}); err == nil {
+		t.Fatal("expected missing config error from export")
+	}
+	if err := deleteSettingsAction([]string{"distance", "--config-file", path}); err == nil {
+		t.Fatal("expected missing config error from delete")
+	}
+}
+
+func TestHelpUsesRequestedCommandName(t *testing.T) {
+	output, err := captureMainOutput(t, func() error {
+		return printCommandHelp("theme", "poster-tool")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output, "poster-tool theme list") || strings.Contains(output, "gomaptoposter theme list") {
+		t.Fatalf("unexpected command-specific help: %s", output)
+	}
+
+	output, err = captureMainOutput(t, func() error {
+		printExamples("poster-tool")
+		return nil
+	})
+	if !strings.Contains(output, "poster-tool --city") || strings.Contains(output, "gomaptoposter --city") {
+		t.Fatalf("unexpected general help: %s", output)
+	}
+}
+
+func TestCommandHelpHasConsistentSections(t *testing.T) {
+	for _, kind := range []string{"generate", "theme", "font", "mark", "settings"} {
+		t.Run(kind, func(t *testing.T) {
+			output, err := captureMainOutput(t, func() error {
+				return printCommandHelp(kind, "poster-tool")
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, section := range []string{"Usage:", "Examples:", "Options:", "Notes:"} {
+				if !strings.Contains(output, section) {
+					t.Errorf("help output missing %q: %s", section, output)
+				}
+			}
+			if strings.Contains(output, "gomaptoposter") || !strings.Contains(output, "poster-tool") {
+				t.Errorf("help output did not use supplied command name: %s", output)
+			}
+		})
+	}
+}
+
 func TestParseArgsNoRecents(t *testing.T) {
 	opts, err := parseArgs([]string{"--no-recents"})
 	if err != nil || !opts.noRecents {
