@@ -1387,6 +1387,7 @@ Examples:
   gomaptoposter theme export noir
   gomaptoposter font list --search "Roboto"
   gomaptoposter mark list --search arrow
+  gomaptoposter mark favorite add star-circle asterisk-8
 
 Options:
   --city, -c            City name (required unless --gpx)
@@ -1418,18 +1419,24 @@ Options:
   --config-dir          Settings directory containing config.json
   --save-settings       Save effective settings
   --create              Create explicitly selected settings/theme paths
+  --no-recents          Do not record symbols used by this generation
+  --help, -h            Show command usage and options
   --themes-dir          Additional custom theme directory
   --theme-location      Theme source: cli, settings, current, os, or default
 
 Actions:
-  theme add <file-or-directory> [--themes-dir DIR] [--overwrite]
+  theme add <file-or-directory> [--themes-dir DIR] [--overwrite] [--create]
   theme export <name> [--output FILE] [--theme-location SOURCE]
   font list [--search TEXT]
   mark list [--search TEXT] [--name TEXT] [--description TEXT]
-	             [--argument TEXT] [--group TEXT] [--favorites|--recents]
-	             [--sort SORT] [--extended|--no-extended] [--format table|csv|markdown]
-	mark favorite add <symbol>... [--config-file FILE|--config-dir DIR] [--create]
-	mark favorite remove <symbol>... [--config-file FILE|--config-dir DIR]
+             [--argument TEXT] [--group TEXT] [--favorites|--recents]
+             [--sort SORT] [--extended|--no-extended]
+             [--format table|csv|markdown] [--config-file FILE|--config-dir DIR]
+  mark favorite add <symbol>... [--config-file FILE|--config-dir DIR] [--create]
+  mark favorite remove <symbol>... [--config-file FILE|--config-dir DIR] [--create]
+
+  Favorite/recent mark lists enable extended columns automatically; use
+  --no-extended to suppress them.
 
 Distance guide:
   4000-6000m   Small/dense cities (Venice, Amsterdam old center)

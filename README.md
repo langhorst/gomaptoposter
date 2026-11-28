@@ -137,6 +137,7 @@ The complete symbol catalog can be searched with `mark list`:
 ./gomaptoposter mark favorite add heart star
 ./gomaptoposter mark list --favorites
 ./gomaptoposter mark list --recents --sort recent-desc
+./gomaptoposter mark favorite remove star
 ```
 
 Favorites are stored in the active settings file. Successful generations record
@@ -145,6 +146,32 @@ unique symbol/coordinate uses in `recents.json` beside that file; pass
 
 Favorite and recent lists automatically include extended usage columns. Pass
 `--no-extended` to suppress them.
+
+Mark-list filters can be combined with `--search`, `--name`, `--description`,
+`--argument`, and `--group`. Use `--favorites` or `--recents` to select a
+persistent subset, `--sort` with a recent list, and `--format table|csv|markdown`
+to select the output format. `--config-file` and `--config-dir` select the
+settings location for favorites and recents. Favorite mutations accept one or
+more symbols and support `--create` when the selected settings directory does
+not yet exist.
+
+Available action arguments are:
+
+```text
+theme add <file-or-directory> [--themes-dir DIR] [--overwrite] [--create]
+theme export <name> [--output FILE] [--theme-location SOURCE]
+font list [--search TEXT]
+mark list [--search TEXT] [--name TEXT] [--description TEXT]
+          [--argument TEXT] [--group TEXT] [--favorites|--recents]
+          [--sort SORT] [--extended|--no-extended]
+          [--format table|csv|markdown]
+          [--config-file FILE|--config-dir DIR]
+mark favorite add <symbol>... [--config-file FILE|--config-dir DIR] [--create]
+mark favorite remove <symbol>... [--config-file FILE|--config-dir DIR] [--create]
+```
+
+Recent sort values are `count-desc`, `count-asc`, `recent-desc`, `recent-asc`,
+`used-desc`, and `used-asc`; `--sort` is only valid with `--recents`.
 
 Searches are case-insensitive substring matches. `--search` checks the name,
 description, argument, alternate argument, and groups. `--name`,
@@ -184,6 +211,8 @@ checks both argument fields.
 | `--create` | | | Allow creation of explicitly selected settings/theme paths |
 | `--themes-dir` | | — | Additional custom theme directory |
 | `--theme-location` | | — | Restrict lookup to `cli`, `settings`, `current`, `os`, or `default` |
+| `--no-recents` | | | Do not record symbols used by this generation |
+| `--help` | `-h` | | Show command usage and options |
 
 Distance guide: 4000–6000m for small/dense centers (Venice), 8000–12000m for
 focused downtowns (Paris, Barcelona), 15000–20000m for full metros (Tokyo).
