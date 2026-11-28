@@ -3,6 +3,7 @@ package mark
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -36,5 +37,53 @@ func TestRecentStoreRejectsMalformedData(t *testing.T) {
 	}
 	if _, err := LoadRecents(path); err == nil {
 		t.Fatal("expected malformed timestamp error")
+	}
+}
+
+func TestRecentStoreRejectsUnsupportedVersion(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "recents.json")
+	if err := os.WriteFile(path, []byte(`{"version":2,"symbols":{}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadRecents(path); err == nil {
+		t.Fatal("expected version error")
+	}
+}
+
+func TestRecentStoreCreatesMissingDirectory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "nested", "recents.json")
+	store, err := LoadRecents(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(path, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSortUsagesAllModesAndStableTies(t *testing.T) {
+	first := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
+	store := RecentStore{Version: recentsVersion, Symbols: map[string]recentEntry{
+		"a": {Coordinates: []string{"1", "2"}, First: first.Format(time.RFC3339Nano), Recent: first.Add(time.Hour).Format(time.RFC3339Nano)},
+		"b": {Coordinates: []string{"1"}, First: first.Add(2 * time.Hour).Format(time.RFC3339Nano), Recent: first.Add(3 * time.Hour).Format(time.RFC3339Nano)},
+		"c": {Coordinates: []string{"1", "2"}, First: first.Format(time.RFC3339Nano), Recent: first.Add(time.Hour).Format(time.RFC3339Nano)},
+	}}
+	tests := []struct {
+		mode string
+		want []string
+	}{
+		{"count-desc", []string{"a", "c", "b"}}, {"count-asc", []string{"b", "a", "c"}},
+		{"recent-desc", []string{"b", "a", "c"}}, {"recent-asc", []string{"a", "c", "b"}},
+		{"used-desc", []string{"b", "a", "c"}}, {"used-asc", []string{"a", "c", "b"}},
+	}
+	for _, tt := range tests {
+		got := []string{"a", "b", "c"}
+		SortUsagesStable(got, store, tt.mode)
+		if !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s: got %v want %v", tt.mode, got, tt.want)
+		}
 	}
 }

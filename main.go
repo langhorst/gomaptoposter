@@ -389,35 +389,40 @@ func run(opts options, themesToGen []theme.Ref, settingsPath string, createRecen
 		}
 		fmt.Printf("✓ Done! Poster saved as %s\n", out)
 	}
-	if !opts.noRecents && len(marks) > 0 {
-		usages := make([]mark.Usage, 0, len(marks))
-		seen := map[string]bool{}
-		for _, m := range marks {
-			lat, lon := m.Lat, m.Lon
-			if m.Center {
-				lat, lon = center.Lat, center.Lon
-			}
-			symbol, err := mark.Lookup(m.Symbol)
-			if err != nil {
-				return err
-			}
-			key := symbol.Argument + ":" + mark.CoordinateKey(lat, lon)
-			if !seen[key] {
-				usages = append(usages, mark.Usage{Symbol: symbol.Argument, Lat: lat, Lon: lon})
-				seen[key] = true
-			}
+	if err := recordRecentUsage(marks, center, settingsPath, opts.noRecents, createRecents); err != nil {
+		return err
+	}
+	return nil
+}
+
+func recordRecentUsage(marks []mark.Mark, center geo.Point, settingsPath string, noRecents, create bool) error {
+	if noRecents || len(marks) == 0 {
+		return nil
+	}
+	usages := make([]mark.Usage, 0, len(marks))
+	seen := map[string]bool{}
+	for _, m := range marks {
+		lat, lon := m.Lat, m.Lon
+		if m.Center {
+			lat, lon = center.Lat, center.Lon
 		}
-		recentPath := filepath.Join(filepath.Dir(settingsPath), "recents.json")
-		store, err := mark.LoadRecents(recentPath)
+		symbol, err := mark.Lookup(m.Symbol)
 		if err != nil {
 			return err
 		}
-		store.Record(usages, time.Now())
-		if err := store.Save(recentPath, createRecents); err != nil {
-			return err
+		key := symbol.Argument + ":" + mark.CoordinateKey(lat, lon)
+		if !seen[key] {
+			usages = append(usages, mark.Usage{Symbol: symbol.Argument, Lat: lat, Lon: lon})
+			seen[key] = true
 		}
 	}
-	return nil
+	recentPath := filepath.Join(filepath.Dir(settingsPath), "recents.json")
+	store, err := mark.LoadRecents(recentPath)
+	if err != nil {
+		return err
+	}
+	store.Record(usages, time.Now())
+	return store.Save(recentPath, create)
 }
 
 func outputFilename(dir, city, themeName, format string) string {
