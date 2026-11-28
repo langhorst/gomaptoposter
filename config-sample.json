@@ -22,6 +22,8 @@
 
   // Optional GPX route overlay.
   // Map marks are transient CLI inputs; use --mark or --marks-file.
+  // Favorites are canonical symbol arguments.
+  // "favorite_symbols": ["heart"],
   "gpx": "",
   "buffer": 0,
   "route_color": "",

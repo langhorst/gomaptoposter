@@ -2,7 +2,11 @@ package main
 
 import (
 	"math"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"gomaptoposter/internal/config"
 )
 
 func TestParseLatLon(t *testing.T) {
@@ -125,6 +129,40 @@ func TestParseArgsFeatureFlags(t *testing.T) {
 	}
 	if opts.outputDir != "out" || opts.configDir != "cfg" || opts.themesDir != "themes" || opts.themeLocation != "cli" || !opts.saveSettings || !opts.createPaths {
 		t.Fatalf("unexpected feature options: %#v", opts)
+	}
+}
+
+func TestParseArgsNoRecents(t *testing.T) {
+	opts, err := parseArgs([]string{"--no-recents"})
+	if err != nil || !opts.noRecents {
+		t.Fatalf("no-recents = %v, %v", opts.noRecents, err)
+	}
+}
+
+func TestFavoriteMarksCanonicalizesAliasesAndIsIdempotent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := favoriteMarks([]string{"add", "dot", "circle-bullet", "--config-file", path, "--create"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := favoriteMarks([]string{"add", "dot", "--config-file", path}); err != nil {
+		t.Fatal(err)
+	}
+	settings, found, err := config.Load(path, true)
+	if err != nil || !found {
+		t.Fatalf("load settings: found=%v err=%v", found, err)
+	}
+	if len(settings.FavoriteSymbols) != 1 || settings.FavoriteSymbols[0] != "circle-bullet" {
+		t.Fatalf("favorites = %#v", settings.FavoriteSymbols)
+	}
+	if err := favoriteMarks([]string{"remove", "dot", "--config-file", path}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatal(err)
+	}
+	settings, _, err = config.Load(path, true)
+	if err != nil || len(settings.FavoriteSymbols) != 0 {
+		t.Fatalf("removed favorites = %#v, err=%v", settings.FavoriteSymbols, err)
 	}
 }
 

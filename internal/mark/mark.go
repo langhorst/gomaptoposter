@@ -57,6 +57,9 @@ type Catalog struct {
 	alt      map[string]Symbol
 }
 
+// All returns catalog entries in source order.
+func (c *Catalog) All() []Symbol { return append([]Symbol(nil), c.all...) }
+
 var (
 	registryOnce sync.Once
 	registry     *Catalog

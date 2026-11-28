@@ -134,7 +134,17 @@ The complete symbol catalog can be searched with `mark list`:
 ./gomaptoposter mark list --search transportation
 ./gomaptoposter mark list --group warning --format markdown
 ./gomaptoposter mark list --argument heart --format csv
+./gomaptoposter mark favorite add heart star
+./gomaptoposter mark list --favorites
+./gomaptoposter mark list --recents --sort recent-desc
 ```
+
+Favorites are stored in the active settings file. Successful generations record
+unique symbol/coordinate uses in `recents.json` beside that file; pass
+`--no-recents` for a draft generation.
+
+Favorite and recent lists automatically include extended usage columns. Pass
+`--no-extended` to suppress them.
 
 Searches are case-insensitive substring matches. `--search` checks the name,
 description, argument, alternate argument, and groups. `--name`,

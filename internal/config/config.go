@@ -14,26 +14,27 @@ import (
 // Settings mirrors the user-facing generation options. Action and path-control
 // flags are intentionally not represented here.
 type Settings struct {
-	City         string  `json:"city,omitempty"`
-	Country      string  `json:"country,omitempty"`
-	Latitude     string  `json:"latitude,omitempty"`
-	Longitude    string  `json:"longitude,omitempty"`
-	CountryLabel string  `json:"country_label,omitempty"`
-	Theme        string  `json:"theme,omitempty"`
-	AllThemes    bool    `json:"all_themes,omitempty"`
-	Distance     int     `json:"distance,omitempty"`
-	Width        float64 `json:"width,omitempty"`
-	Height       float64 `json:"height,omitempty"`
-	Quality      float64 `json:"quality,omitempty"`
-	DisplayCity  string  `json:"display_city,omitempty"`
-	DisplayCtry  string  `json:"display_country,omitempty"`
-	FontFamily   string  `json:"font_family,omitempty"`
-	Format       string  `json:"format,omitempty"`
-	GPX          string  `json:"gpx,omitempty"`
-	Buffer       float64 `json:"buffer,omitempty"`
-	RouteColor   string  `json:"route_color,omitempty"`
-	RouteWidth   string  `json:"route_width,omitempty"`
-	OutputDir    string  `json:"output_dir,omitempty"`
+	City            string   `json:"city,omitempty"`
+	Country         string   `json:"country,omitempty"`
+	Latitude        string   `json:"latitude,omitempty"`
+	Longitude       string   `json:"longitude,omitempty"`
+	CountryLabel    string   `json:"country_label,omitempty"`
+	Theme           string   `json:"theme,omitempty"`
+	AllThemes       bool     `json:"all_themes,omitempty"`
+	Distance        int      `json:"distance,omitempty"`
+	Width           float64  `json:"width,omitempty"`
+	Height          float64  `json:"height,omitempty"`
+	Quality         float64  `json:"quality,omitempty"`
+	DisplayCity     string   `json:"display_city,omitempty"`
+	DisplayCtry     string   `json:"display_country,omitempty"`
+	FontFamily      string   `json:"font_family,omitempty"`
+	Format          string   `json:"format,omitempty"`
+	GPX             string   `json:"gpx,omitempty"`
+	Buffer          float64  `json:"buffer,omitempty"`
+	RouteColor      string   `json:"route_color,omitempty"`
+	RouteWidth      string   `json:"route_width,omitempty"`
+	OutputDir       string   `json:"output_dir,omitempty"`
+	FavoriteSymbols []string `json:"favorite_symbols,omitempty"`
 }
 
 // DataDir returns the application data directory for the current platform.
