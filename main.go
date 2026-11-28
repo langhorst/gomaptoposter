@@ -5,6 +5,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -21,6 +22,7 @@ import (
 	"gomaptoposter/internal/geo"
 	"gomaptoposter/internal/geocode"
 	"gomaptoposter/internal/gpx"
+	"gomaptoposter/internal/mark"
 	"gomaptoposter/internal/osm"
 	"gomaptoposter/internal/render"
 	"gomaptoposter/internal/theme"
@@ -56,6 +58,10 @@ type options struct {
 	themesDir     string
 	themeLocation string
 	quality       float64
+	noRecents     bool
+	favorites     []string
+	marksFile     string
+	marks         []mark.Mark
 }
 
 type action struct {
@@ -75,7 +81,7 @@ func main() {
 		printExamples()
 		return
 	}
-	if len(os.Args) >= 3 && (os.Args[1] == "theme" || os.Args[1] == "font") {
+	if len(os.Args) >= 3 && (os.Args[1] == "theme" || os.Args[1] == "font" || os.Args[1] == "mark") {
 		if err := runAction(action{kind: os.Args[1], subcommand: os.Args[2], args: os.Args[3:]}); err != nil {
 			fmt.Printf("Error: %v\n", err)
 			os.Exit(1)
@@ -185,7 +191,7 @@ func main() {
 	fmt.Println("City Map Poster Generator")
 	fmt.Println(strings.Repeat("=", 50))
 
-	if err := run(opts, themesToGen); err != nil {
+	if err := run(opts, themesToGen, settingsPath, opts.createPaths || !settingsExplicit); err != nil {
 		fmt.Printf("\n✗ Error: %v\n", err)
 		os.Exit(1)
 	}
@@ -195,11 +201,42 @@ func main() {
 	fmt.Println(strings.Repeat("=", 50))
 }
 
-func run(opts options, themesToGen []theme.Ref) error {
+func run(opts options, themesToGen []theme.Ref, settingsPath string, createRecents bool) error {
+	fileMarks := []mark.Mark(nil)
+	var err error
+	if opts.marksFile != "" {
+		fileMarks, err = mark.LoadCSV(opts.marksFile)
+		if err != nil {
+			return err
+		}
+	}
+	marks := mark.Combine(opts.marks, fileMarks)
+	themes := make([]theme.Theme, len(themesToGen))
+	for i, ref := range themesToGen {
+		themes[i] = ref.Theme
+	}
+	if err := render.ValidateMarks(marks, themes); err != nil {
+		return err
+	}
+
 	// Resolve fonts (Roboto or a Google Fonts family).
 	faces, err := fonts.Load(opts.fontFamily)
 	if err != nil {
 		return fmt.Errorf("loading fonts: %w", err)
+	}
+	markFaces := map[string]*fonts.Faces{}
+	for _, m := range marks {
+		if m.NameFont == "" {
+			continue
+		}
+		if _, ok := markFaces[m.NameFont]; ok {
+			continue
+		}
+		loaded, err := fonts.LoadStrict(m.NameFont)
+		if err != nil {
+			return fmt.Errorf("loading mark font %q: %w", m.NameFont, err)
+		}
+		markFaces[m.NameFont] = loaded
 	}
 
 	// Resolve the route trace thickness (preset name or number).
@@ -338,6 +375,8 @@ func run(opts options, themesToGen []theme.Ref) error {
 			WidthIn:      w,
 			HeightIn:     h,
 			Quality:      opts.quality,
+			Marks:        marks,
+			MarkFaces:    markFaces,
 			Theme:        th,
 			Faces:        faces,
 			RouteColor:   opts.routeColor,
@@ -350,7 +389,40 @@ func run(opts options, themesToGen []theme.Ref) error {
 		}
 		fmt.Printf("✓ Done! Poster saved as %s\n", out)
 	}
+	if err := recordRecentUsage(marks, center, settingsPath, opts.noRecents, createRecents); err != nil {
+		return err
+	}
 	return nil
+}
+
+func recordRecentUsage(marks []mark.Mark, center geo.Point, settingsPath string, noRecents, create bool) error {
+	if noRecents || len(marks) == 0 {
+		return nil
+	}
+	usages := make([]mark.Usage, 0, len(marks))
+	seen := map[string]bool{}
+	for _, m := range marks {
+		lat, lon := m.Lat, m.Lon
+		if m.Center {
+			lat, lon = center.Lat, center.Lon
+		}
+		symbol, err := mark.Lookup(m.Symbol)
+		if err != nil {
+			return err
+		}
+		key := symbol.Argument + ":" + mark.CoordinateKey(lat, lon)
+		if !seen[key] {
+			usages = append(usages, mark.Usage{Symbol: symbol.Argument, Lat: lat, Lon: lon})
+			seen[key] = true
+		}
+	}
+	recentPath := filepath.Join(filepath.Dir(settingsPath), "recents.json")
+	store, err := mark.LoadRecents(recentPath)
+	if err != nil {
+		return err
+	}
+	store.Record(usages, time.Now())
+	return store.Save(recentPath, create)
 }
 
 func outputFilename(dir, city, themeName, format string) string {
@@ -402,12 +474,14 @@ func parseArgsMeta(args []string) (options, map[string]bool, error) {
 		"--config-dir":     &opts.configDir,
 		"--themes-dir":     &opts.themesDir,
 		"--theme-location": &opts.themeLocation,
+		"--marks-file":     &opts.marksFile,
 	}
 	boolFlags := map[string]*bool{
 		"--all-themes": &opts.allThemes, "--All-themes": &opts.allThemes,
 		"--list-themes":   &opts.listThemes,
 		"--create":        &opts.createPaths,
 		"--save-settings": &opts.saveSettings,
+		"--no-recents":    &opts.noRecents,
 		"--help":          nil, "-h": nil,
 	}
 
@@ -435,6 +509,20 @@ func parseArgsMeta(args []string) (options, map[string]bool, error) {
 		}
 
 		switch key {
+		case "--mark":
+			start := i + 1
+			for i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+				i++
+			}
+			if i < start {
+				return opts, explicit, fmt.Errorf("flag --mark requires coordinates or center")
+			}
+			m, err := mark.ParseCLI(args[start : i+1])
+			if err != nil {
+				return opts, explicit, err
+			}
+			opts.marks = append(opts.marks, m)
+			continue
 		case "--distance", "-d":
 			v, err := nextValue(args, &i, key, inlineVal, hasInline)
 			if err != nil {
@@ -592,30 +680,32 @@ func applySettings(o *options, s config.Settings, explicit map[string]bool) {
 	if !flagSet(explicit, "--output-dir") {
 		o.outputDir = s.OutputDir
 	}
+	o.favorites = append([]string(nil), s.FavoriteSymbols...)
 }
 
 func settingsFromOptions(o options) config.Settings {
 	return config.Settings{
-		City:         o.city,
-		Country:      o.country,
-		Latitude:     o.latitude,
-		Longitude:    o.longitude,
-		CountryLabel: o.countryLabel,
-		Theme:        o.theme,
-		AllThemes:    o.allThemes,
-		Distance:     o.distance,
-		Width:        o.width,
-		Height:       o.height,
-		Quality:      o.quality,
-		DisplayCity:  o.displayCity,
-		DisplayCtry:  o.displayCtry,
-		FontFamily:   o.fontFamily,
-		Format:       o.format,
-		GPX:          o.gpx,
-		Buffer:       o.buffer,
-		RouteColor:   o.routeColor,
-		RouteWidth:   o.routeWidth,
-		OutputDir:    o.outputDir,
+		City:            o.city,
+		Country:         o.country,
+		Latitude:        o.latitude,
+		Longitude:       o.longitude,
+		CountryLabel:    o.countryLabel,
+		Theme:           o.theme,
+		AllThemes:       o.allThemes,
+		Distance:        o.distance,
+		Width:           o.width,
+		Height:          o.height,
+		Quality:         o.quality,
+		DisplayCity:     o.displayCity,
+		DisplayCtry:     o.displayCtry,
+		FontFamily:      o.fontFamily,
+		Format:          o.format,
+		GPX:             o.gpx,
+		Buffer:          o.buffer,
+		RouteColor:      o.routeColor,
+		RouteWidth:      o.routeWidth,
+		OutputDir:       o.outputDir,
+		FavoriteSymbols: append([]string(nil), o.favorites...),
 	}
 }
 
@@ -675,6 +765,15 @@ func runAction(a action) error {
 			fmt.Printf("%s\t%s\n", f.Family, f.Path)
 		}
 		return nil
+	case "mark":
+		switch a.subcommand {
+		case "list":
+			return listMarks(a.args)
+		case "favorite":
+			return favoriteMarks(a.args)
+		default:
+			return fmt.Errorf("unknown mark command %q", a.subcommand)
+		}
 	case "theme":
 		switch a.subcommand {
 		case "add":
@@ -687,6 +786,276 @@ func runAction(a action) error {
 	default:
 		return fmt.Errorf("unknown command %q", a.kind)
 	}
+}
+
+func listMarks(args []string) error {
+	filters := mark.SearchFilters{}
+	format := "table"
+	favorites, recents, extended, noExtended := false, false, false, false
+	sortMode, configFile, configDir := "", "", ""
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--favorites":
+			favorites = true
+			continue
+		case "--recents":
+			recents = true
+			continue
+		case "--extended":
+			extended = true
+			continue
+		case "--no-extended":
+			noExtended = true
+			continue
+		}
+		if i+1 >= len(args) {
+			return fmt.Errorf("mark list option %s requires a value", args[i])
+		}
+		value := args[i+1]
+		switch args[i] {
+		case "--search":
+			filters.Search = value
+		case "--name":
+			filters.Name = value
+		case "--description":
+			filters.Description = value
+		case "--argument":
+			filters.Argument = value
+		case "--group":
+			filters.Group = value
+		case "--format":
+			format = strings.ToLower(value)
+			if format != "table" && format != "csv" && format != "markdown" {
+				return fmt.Errorf("invalid mark list format %q (choose table, csv, or markdown)", value)
+			}
+		case "--sort":
+			sortMode = value
+		case "--config-file":
+			configFile = value
+		case "--config-dir":
+			configDir = value
+		default:
+			return fmt.Errorf("unknown mark list argument %q", args[i])
+		}
+		i++
+	}
+	if favorites && recents {
+		return fmt.Errorf("--favorites and --recents cannot be combined")
+	}
+	if !noExtended && (favorites || recents) {
+		extended = true
+	}
+	if noExtended {
+		extended = false
+	}
+	validSort := map[string]bool{"count-desc": true, "count-asc": true, "recent-desc": true, "recent-asc": true, "used-desc": true, "used-asc": true}
+	if sortMode != "" && (!recents || !validSort[sortMode]) {
+		if !recents {
+			return fmt.Errorf("--sort is only valid with --recents")
+		}
+		return fmt.Errorf("invalid recent sort %q", sortMode)
+	}
+	items, err := mark.Search(filters)
+	if err != nil {
+		return err
+	}
+	settingsPath, _, _, err := config.Paths(configFile, configDir)
+	if err != nil {
+		return err
+	}
+	settings, _, err := config.Load(settingsPath, configFile != "" || configDir != "")
+	if err != nil {
+		return err
+	}
+	favoriteSet := map[string]bool{}
+	for _, value := range settings.FavoriteSymbols {
+		favoriteSet[value] = true
+	}
+	recentStore, err := mark.LoadRecents(filepath.Join(filepath.Dir(settingsPath), "recents.json"))
+	if err != nil {
+		return err
+	}
+	rows := make([]markListRow, 0, len(items))
+	for _, item := range items {
+		info := recentStore.Info(item.Argument)
+		if favorites && !favoriteSet[item.Argument] {
+			continue
+		}
+		if recents && info.Used == 0 {
+			continue
+		}
+		rows = append(rows, markListRow{Symbol: item, Favorite: favoriteSet[item.Argument], Info: info})
+	}
+	if recents && sortMode != "" {
+		arguments := make([]string, len(rows))
+		for i := range rows {
+			arguments[i] = rows[i].Symbol.Argument
+		}
+		mark.SortUsagesStable(arguments, recentStore, sortMode)
+		ordered := make([]markListRow, 0, len(rows))
+		for _, argument := range arguments {
+			for _, row := range rows {
+				if row.Symbol.Argument == argument {
+					ordered = append(ordered, row)
+					break
+				}
+			}
+		}
+		rows = ordered
+	}
+	return writeMarkList(rows, format, extended)
+}
+
+type markListRow struct {
+	Symbol   mark.Symbol
+	Favorite bool
+	Info     mark.RecentInfo
+}
+
+func writeMarkList(rows []markListRow, format string, extended bool) error {
+	rowFormat := []string{"%-4s "}
+	fields := []string{"mark"}
+	if extended {
+		fields = append(fields, "fav", "recent", "first", "used")
+		rowFormat = append(rowFormat, "%-3s ", "%-10s ", "%-10s ", "%-4s ")
+	}
+	fields = append(fields, "argument(s)", "groups", "name", "description")
+	rowFormat = append(rowFormat, "%-40s ", "%-55s ", "%-45s ", "%s\n")
+	values := func(row markListRow) []string {
+		value := []string{row.Symbol.Glyph}
+		if extended {
+			favorite := ""
+			if row.Favorite {
+				favorite = "Y"
+			}
+			date := func(t time.Time) string {
+				if t.IsZero() {
+					return ""
+				}
+				return t.Format("2006-01-02")
+			}
+			value = append(value, favorite, date(row.Info.Recent), date(row.Info.First), strconv.Itoa(row.Info.Used))
+		}
+		arguments := row.Symbol.Argument
+		if len(row.Symbol.AltArgument) > 0 {
+			arguments += ", " + row.Symbol.AltArgument
+		}
+		return append(value, arguments, strings.Join(row.Symbol.Groups, ","), row.Symbol.Name, row.Symbol.Description)
+	}
+	switch format {
+	case "csv":
+		w := csv.NewWriter(os.Stdout)
+		if err := w.Write(fields); err != nil {
+			return err
+		}
+		for _, row := range rows {
+			if err := w.Write(values(row)); err != nil {
+				return err
+			}
+		}
+		w.Flush()
+		return w.Error()
+	case "markdown":
+		fmt.Println("| " + strings.Join(fields, " | ") + " |")
+		separator := make([]string, len(fields))
+		for i := range separator {
+			separator[i] = strings.Repeat("-", len(fields[i]))
+		}
+		fmt.Println("| " + strings.Join(separator, " | ") + " |")
+		for _, item := range rows {
+			row := values(item)
+			for i := range row {
+				row[i] = strings.ReplaceAll(row[i], "|", "\\|")
+			}
+			fmt.Println("| " + strings.Join(row, " | ") + " |")
+		}
+		return nil
+	default:
+		for i, field := range fields {
+			fmt.Printf(rowFormat[i], field)
+		}
+		fmt.Println()
+		for _, row := range rows {
+			for i, value := range values(row) {
+				fmt.Printf(rowFormat[i], value)
+			}
+			fmt.Println()
+		}
+
+		return nil
+	}
+}
+
+func favoriteMarks(args []string) error {
+	if len(args) < 2 || (args[0] != "add" && args[0] != "remove") {
+		return fmt.Errorf("usage: mark favorite add|remove <symbol>...")
+	}
+	action, symbols := args[0], args[1:]
+	configFile, configDir, create := "", "", false
+	values := []string{}
+	for i := 0; i < len(symbols); i++ {
+		switch symbols[i] {
+		case "--create":
+			create = true
+		case "--config-file", "--config-dir":
+			if i+1 >= len(symbols) {
+				return fmt.Errorf("flag %s requires a value", symbols[i])
+			}
+			if symbols[i] == "--config-file" {
+				configFile = symbols[i+1]
+			} else {
+				configDir = symbols[i+1]
+			}
+			i++
+		default:
+			values = append(values, symbols[i])
+		}
+	}
+	if len(values) == 0 {
+		return fmt.Errorf("favorite %s requires at least one symbol", action)
+	}
+	path, _, explicit, err := config.Paths(configFile, configDir)
+	if err != nil {
+		return err
+	}
+	settings, _, err := config.Load(path, explicit)
+	if err != nil {
+		return err
+	}
+	set := map[string]bool{}
+	for _, value := range settings.FavoriteSymbols {
+		set[value] = true
+	}
+	for _, value := range values {
+		symbol, err := mark.Lookup(value)
+		if err != nil {
+			return err
+		}
+		if action == "add" {
+			set[symbol.Argument] = true
+		} else {
+			delete(set, symbol.Argument)
+		}
+	}
+	settings.FavoriteSymbols = settings.FavoriteSymbols[:0]
+	for _, symbol := range mustCatalogOrder(set) {
+		settings.FavoriteSymbols = append(settings.FavoriteSymbols, symbol)
+	}
+	return config.Save(path, settings, create || !explicit)
+}
+
+func mustCatalogOrder(set map[string]bool) []string {
+	catalog, _ := mark.Registry()
+	result := []string{}
+	if catalog == nil {
+		return result
+	}
+	for _, symbol := range catalog.All() {
+		if set[symbol.Argument] {
+			result = append(result, symbol.Argument)
+		}
+	}
+	return result
 }
 
 type themeActionOptions struct {
@@ -1017,11 +1386,15 @@ Examples:
   gomaptoposter theme add --create custom-theme.json
   gomaptoposter theme export noir
   gomaptoposter font list --search "Roboto"
+  gomaptoposter mark list --search arrow
+  gomaptoposter mark favorite add star-circle asterisk-8
 
 Options:
   --city, -c            City name (required unless --gpx)
   --country, -C         Country name (required unless --gpx)
   --gpx, -g             GPX file: the trace defines the map area and is overlaid
+  --mark                Add a map mark (repeatable)
+  --marks-file          CSV file of map marks
   --buffer              Margin in meters between the trace and the poster edge
                         (default: 12% of the trace extent, min 150m)
   --route-color         Hex color for the GPS trace (default: theme or #E63946)
@@ -1046,13 +1419,24 @@ Options:
   --config-dir          Settings directory containing config.json
   --save-settings       Save effective settings
   --create              Create explicitly selected settings/theme paths
+  --no-recents          Do not record symbols used by this generation
+  --help, -h            Show command usage and options
   --themes-dir          Additional custom theme directory
   --theme-location      Theme source: cli, settings, current, os, or default
 
 Actions:
-  theme add <file-or-directory> [--themes-dir DIR] [--overwrite]
+  theme add <file-or-directory> [--themes-dir DIR] [--overwrite] [--create]
   theme export <name> [--output FILE] [--theme-location SOURCE]
   font list [--search TEXT]
+  mark list [--search TEXT] [--name TEXT] [--description TEXT]
+             [--argument TEXT] [--group TEXT] [--favorites|--recents]
+             [--sort SORT] [--extended|--no-extended]
+             [--format table|csv|markdown] [--config-file FILE|--config-dir DIR]
+  mark favorite add <symbol>... [--config-file FILE|--config-dir DIR] [--create]
+  mark favorite remove <symbol>... [--config-file FILE|--config-dir DIR] [--create]
+
+  Favorite/recent mark lists enable extended columns automatically; use
+  --no-extended to suppress them.
 
 Distance guide:
   4000-6000m   Small/dense cities (Venice, Amsterdam old center)

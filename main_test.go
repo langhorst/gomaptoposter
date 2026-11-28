@@ -1,8 +1,17 @@
 package main
 
 import (
+	"io"
 	"math"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
+	"time"
+
+	"gomaptoposter/internal/config"
+	"gomaptoposter/internal/geo"
+	"gomaptoposter/internal/mark"
 )
 
 func TestParseLatLon(t *testing.T) {
@@ -125,5 +134,189 @@ func TestParseArgsFeatureFlags(t *testing.T) {
 	}
 	if opts.outputDir != "out" || opts.configDir != "cfg" || opts.themesDir != "themes" || opts.themeLocation != "cli" || !opts.saveSettings || !opts.createPaths {
 		t.Fatalf("unexpected feature options: %#v", opts)
+	}
+}
+
+func TestParseArgsNoRecents(t *testing.T) {
+	opts, err := parseArgs([]string{"--no-recents"})
+	if err != nil || !opts.noRecents {
+		t.Fatalf("no-recents = %v, %v", opts.noRecents, err)
+	}
+}
+
+func TestFavoriteMarksCanonicalizesAliasesAndIsIdempotent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := favoriteMarks([]string{"add", "dot", "circle-bullet", "--config-file", path, "--create"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := favoriteMarks([]string{"add", "dot", "--config-file", path}); err != nil {
+		t.Fatal(err)
+	}
+	settings, found, err := config.Load(path, true)
+	if err != nil || !found {
+		t.Fatalf("load settings: found=%v err=%v", found, err)
+	}
+	if len(settings.FavoriteSymbols) != 1 || settings.FavoriteSymbols[0] != "circle-bullet" {
+		t.Fatalf("favorites = %#v", settings.FavoriteSymbols)
+	}
+	if err := favoriteMarks([]string{"remove", "dot", "--config-file", path}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatal(err)
+	}
+	settings, _, err = config.Load(path, true)
+	if err != nil || len(settings.FavoriteSymbols) != 0 {
+		t.Fatalf("removed favorites = %#v, err=%v", settings.FavoriteSymbols, err)
+	}
+}
+
+func TestFavoriteMarksSupportsConfigDirAndEnvironment(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "settings")
+	if err := favoriteMarks([]string{"add", "heart", "--config-dir", dir, "--create"}); err != nil {
+		t.Fatal(err)
+	}
+	settings, found, err := config.Load(filepath.Join(dir, "config.json"), true)
+	if err != nil || !found || len(settings.FavoriteSymbols) != 1 {
+		t.Fatalf("config-dir settings = %#v, %v, %v", settings, found, err)
+	}
+
+	envDir := filepath.Join(t.TempDir(), "env-settings")
+	t.Setenv("GOMAPTOPOSTER_CONFIG_DIR", envDir)
+	if err := favoriteMarks([]string{"add", "dot", "--create"}); err != nil {
+		t.Fatal(err)
+	}
+	settings, found, err = config.Load(filepath.Join(envDir, "config.json"), true)
+	if err != nil || !found || len(settings.FavoriteSymbols) != 1 || settings.FavoriteSymbols[0] != "circle-bullet" {
+		t.Fatalf("environment settings = %#v, %v, %v", settings, found, err)
+	}
+}
+
+func TestRecordRecentUsageResolvesCenterAndDeduplicates(t *testing.T) {
+	dir := t.TempDir()
+	center := geo.Point{Lat: 40.1234567, Lon: -73.7654321}
+	marks := []mark.Mark{
+		{Symbol: "heart", Lat: center.Lat, Lon: center.Lon},
+		{Symbol: "heart", Center: true},
+		{Symbol: "heart", Lat: 41, Lon: -74},
+	}
+	if err := recordRecentUsage(marks, center, filepath.Join(dir, "config.json"), false, false); err != nil {
+		t.Fatal(err)
+	}
+	store, err := mark.LoadRecents(filepath.Join(dir, "recents.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Info("suit-heart-solid").Used; got != 2 {
+		t.Fatalf("center/dedup used = %d, want 2", got)
+	}
+}
+
+func TestRecordRecentUsageCanBeDisabled(t *testing.T) {
+	dir := t.TempDir()
+	if err := recordRecentUsage([]mark.Mark{{Symbol: "heart", Lat: 1, Lon: 2}}, geo.Point{}, filepath.Join(dir, "config.json"), true, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "recents.json")); !os.IsNotExist(err) {
+		t.Fatalf("recents file exists or unexpected error: %v", err)
+	}
+}
+
+func TestMarkListFiltersSearchesAndAutoEnablesExtended(t *testing.T) {
+	dir := t.TempDir()
+	configPath := filepath.Join(dir, "config.json")
+	if err := config.Save(configPath, config.Settings{FavoriteSymbols: []string{"circle-bullet", "suit-heart-solid"}}, false); err != nil {
+		t.Fatal(err)
+	}
+	store, err := mark.LoadRecents(filepath.Join(dir, "recents.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
+	store.Record([]mark.Usage{{Symbol: "suit-heart-solid", Lat: 40, Lon: -73}}, now)
+	if err := store.Save(filepath.Join(dir, "recents.json"), false); err != nil {
+		t.Fatal(err)
+	}
+
+	output, err := captureMainOutput(t, func() error {
+		return listMarks([]string{"--favorites", "--argument", "heart", "--config-file", configPath, "--format", "csv"})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output, "fav") || !strings.Contains(output, "suit-heart-solid") || strings.Contains(output, "circle-bullet") {
+		t.Fatalf("favorite output = %s", output)
+	}
+
+	output, err = captureMainOutput(t, func() error {
+		return listMarks([]string{"--recents", "--no-extended", "--config-file", configPath, "--format", "csv"})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(output, "fav") || !strings.Contains(output, "suit-heart-solid") || strings.Contains(output, "circle-bullet") {
+		t.Fatalf("recent output = %s", output)
+	}
+}
+
+func TestMarkListOptionValidationAndExtendedFormats(t *testing.T) {
+	if err := listMarks([]string{"--favorites", "--recents"}); err == nil {
+		t.Fatal("expected incompatible filter error")
+	}
+	if err := listMarks([]string{"--sort", "count-desc"}); err == nil {
+		t.Fatal("expected sort context error")
+	}
+	if err := listMarks([]string{"--recents", "--sort", "unknown"}); err == nil {
+		t.Fatal("expected invalid sort error")
+	}
+
+	symbol, err := mark.Lookup("heart")
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := markListRow{Symbol: symbol, Favorite: true, Info: mark.RecentInfo{Used: 2, First: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC), Recent: time.Date(2026, 1, 3, 0, 0, 0, 0, time.UTC)}}
+	for _, format := range []string{"table", "csv", "markdown"} {
+		output, err := captureMainOutput(t, func() error { return writeMarkList([]markListRow{row}, format, true) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, expected := range []string{"fav", "recent", "first", "used", "Y", "2026-01-03", "2026-01-02", "2"} {
+			if !strings.Contains(output, expected) {
+				t.Errorf("%s output missing %q: %s", format, expected, output)
+			}
+		}
+	}
+}
+
+func captureMainOutput(t *testing.T, fn func() error) (string, error) {
+	t.Helper()
+	old := os.Stdout
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdout = w
+	callErr := fn()
+	_ = w.Close()
+	os.Stdout = old
+	b, readErr := io.ReadAll(r)
+	_ = r.Close()
+	if callErr == nil {
+		callErr = readErr
+	}
+	return string(b), callErr
+}
+
+func TestParseArgsMarks(t *testing.T) {
+	opts, err := parseArgs([]string{
+		"--mark", "40.7,-74.0", "heart,", "Eiffel", "right,",
+		"--mark", "center", "star,", "Center", "top,",
+		"--marks-file", "marks.csv",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(opts.marks) != 2 || opts.marks[0].Name != "Eiffel" || !opts.marks[1].Center || opts.marksFile != "marks.csv" {
+		t.Fatalf("unexpected marks options: %#v", opts)
 	}
 }

@@ -3,7 +3,10 @@ package render
 import (
 	"testing"
 
+	"gomaptoposter/internal/fonts"
 	"gomaptoposter/internal/geo"
+	"gomaptoposter/internal/mark"
+	"gomaptoposter/internal/theme"
 )
 
 func TestIsLatinScript(t *testing.T) {
@@ -70,5 +73,65 @@ func TestFormatCoords(t *testing.T) {
 		if got := formatCoords(c.p); got != c.want {
 			t.Errorf("formatCoords(%+v)=%q want %q", c.p, got, c.want)
 		}
+	}
+}
+
+func TestLabelCandidatesUseOppositeAndCrossSideFallbacks(t *testing.T) {
+	got := labelCandidates("top", 5, 95, 100, 100)
+	if len(got) < 3 || got[0] != "top" || got[1] != "bottom" || got[2] != "right" {
+		t.Fatalf("top-left candidates = %v, want top, bottom, right first", got)
+	}
+	got = labelCandidates("left", 0, 50, 100, 100)
+	if len(got) < 2 || got[0] != "left" || got[1] != "right" {
+		t.Fatalf("left-edge candidates = %v, want left, right first", got)
+	}
+}
+
+func TestValidateMarksColorReferences(t *testing.T) {
+	th, err := theme.Get("terracotta")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateMarks([]mark.Mark{{SymbolColor: "road_motorway", NameColor: "#fff"}}, []theme.Theme{th}); err != nil {
+		t.Fatalf("valid mark colors rejected: %v", err)
+	}
+	if err := ValidateMarks([]mark.Mark{{SymbolColor: "not_a_theme_field"}}, []theme.Theme{th}); err == nil {
+		t.Error("unknown theme color field should fail")
+	}
+}
+
+func TestPositionedTextCanBeTestedWithEmbeddedFont(t *testing.T) {
+	faces, err := fonts.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, x, y := positionedText(faces.Bold.Face(12, theme.ParseHex("#fff")), "label", "right", 50, 50, 10, 10)
+	bounds := text.Bounds().Translate(x, y)
+	if bounds.X0 < 60 || bounds.X1 <= bounds.X0 {
+		t.Fatalf("right-positioned label bounds = %#v", bounds)
+	}
+	if faces.Symbols == nil {
+		t.Fatal("embedded Noto Sans Symbols 2 font was not loaded")
+	}
+}
+
+func TestCenterMarkUsesCanvasCenter(t *testing.T) {
+	x, y := markCanvasPoint(mark.Mark{Center: true}, 200, 100, func(float64, float64) (float64, float64) {
+		return -1, -1
+	})
+	if x != 100 || y != 50 {
+		t.Fatalf("center mark point = (%v, %v), want (100, 50)", x, y)
+	}
+}
+
+func TestLabelOffset(t *testing.T) {
+	if x, y := labelOffset("left", 2, 3); x != 100 || y != 150 {
+		t.Fatalf("left offset = (%v, %v), want (100, 150)", x, y)
+	}
+	if x, y := labelOffset("top", 2, 3); x != 50 || y != 75 {
+		t.Fatalf("top offset = (%v, %v), want (50, 75)", x, y)
+	}
+	if x, y := labelOffset("topleft", 2, 3); x != 100 || y != 75 {
+		t.Fatalf("diagonal offset = (%v, %v), want (100, 75)", x, y)
 	}
 }

@@ -16,6 +16,7 @@ import (
 
 	"gomaptoposter/internal/fonts"
 	"gomaptoposter/internal/geo"
+	"gomaptoposter/internal/mark"
 	"gomaptoposter/internal/osm"
 	"gomaptoposter/internal/theme"
 )
@@ -43,6 +44,8 @@ type Params struct {
 	WidthIn      float64
 	HeightIn     float64
 	Quality      float64
+	Marks        []mark.Mark
+	MarkFaces    map[string]*fonts.Faces
 	Theme        theme.Theme
 	Faces        *fonts.Faces
 	RouteColor   string  // hex color for the overlaid GPS trace (if any)
@@ -128,6 +131,9 @@ func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon, rivers []orb
 	// Layer 3: gradient fades, top and bottom.
 	gradientFade(ctx, theme.ParseHex(p.Theme.GradientColor), wmm, hmm, "bottom")
 	gradientFade(ctx, theme.ParseHex(p.Theme.GradientColor), wmm, hmm, "top")
+
+	// Layer 3.5: custom marks. These remain below the primary poster text.
+	drawMarks(ctx, p, wmm, hmm, sx, sy, toCanvas)
 
 	// Layer 4: typography.
 	drawText(ctx, p, wmm, hmm)

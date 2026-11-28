@@ -43,6 +43,9 @@ go build -o gomaptoposter .
 # List themes
 ./gomaptoposter --list-themes
 
+# Search mark symbols
+./gomaptoposter mark list --search arrow
+
 # Manage custom themes and installed fonts
 ./gomaptoposter theme add --create my-theme.json
 ./gomaptoposter theme export noir > noir.json
@@ -74,6 +77,107 @@ overlaid as an accent line on top of the road network.
 
 Supports `<trk>/<trkseg>/<trkpt>` track segments and `<rte>/<rtept>` routes.
 
+## Map marks
+
+Add one or more GPS marks with repeatable `--mark` arguments. The first argument
+is `lat,long` (or `center`); optional comma-bearing groups configure the symbol
+and label:
+
+```text
+--mark lat,long
+--mark lat,long "Name"
+--mark lat,long symbol,color,size "Name"
+--mark lat,long "Name" position,color,font,size
+```
+
+For example:
+
+```sh
+./gomaptoposter -c Paris -C France \
+  --mark 48.8584,2.2945 star,,14 "Eiffel Tower" topright,,Roboto,12
+./gomaptoposter -c Paris -C France --mark center dot, "Paris center"
+```
+
+Optional groups are identified by their commas; empty fields use defaults. A
+coordinate-only mark draws only its symbol. The default symbol is `dot`, the
+default label position is `bottom`, symbol size is `10`, and label size is `12`.
+Use `none` as the position, or omit the name, to suppress label text. Supported
+positions are `left`, `right`, `top`, `bottom`, `topleft`, `topright`,
+`bottomleft`, `bottomright`, and `none`.
+
+Colors can be hexadecimal values or theme field names such as
+`road_motorway`. Mark-specific fonts use the same sources as poster fonts and
+are rendered bold. A symbol that falls off the page is ignored. Labels are
+measured and moved to the opposite or cross-side placement when their requested
+position would be clipped.
+
+Marks can also be loaded from a CSV file:
+
+```sh
+./gomaptoposter -c Paris -C France --marks-file marks.csv
+```
+
+The file must use this exact header:
+
+```text
+latitude,longitude,symbol,symbol_color,symbol_size,name,position,name_color,name_font,name_size
+```
+
+Latitude and longitude are required except for one optional row named `center`
+with blank coordinates. Inline marks and CSV marks can be combined. Marks are
+transient command inputs and are not saved in `config.json`.
+
+The complete symbol catalog can be searched with `mark list`:
+
+```sh
+./gomaptoposter mark list
+./gomaptoposter mark list --search transportation
+./gomaptoposter mark list --group warning --format markdown
+./gomaptoposter mark list --argument heart --format csv
+./gomaptoposter mark favorite add heart star
+./gomaptoposter mark list --favorites
+./gomaptoposter mark list --recents --sort recent-desc
+./gomaptoposter mark favorite remove star
+```
+
+Favorites are stored in the active settings file. Successful generations record
+unique symbol/coordinate uses in `recents.json` beside that file; pass
+`--no-recents` for a draft generation.
+
+Favorite and recent lists automatically include extended usage columns. Pass
+`--no-extended` to suppress them.
+
+Mark-list filters can be combined with `--search`, `--name`, `--description`,
+`--argument`, and `--group`. Use `--favorites` or `--recents` to select a
+persistent subset, `--sort` with a recent list, and `--format table|csv|markdown`
+to select the output format. `--config-file` and `--config-dir` select the
+settings location for favorites and recents. Favorite mutations accept one or
+more symbols and support `--create` when the selected settings directory does
+not yet exist.
+
+Available action arguments are:
+
+```text
+theme add <file-or-directory> [--themes-dir DIR] [--overwrite] [--create]
+theme export <name> [--output FILE] [--theme-location SOURCE]
+font list [--search TEXT]
+mark list [--search TEXT] [--name TEXT] [--description TEXT]
+          [--argument TEXT] [--group TEXT] [--favorites|--recents]
+          [--sort SORT] [--extended|--no-extended]
+          [--format table|csv|markdown]
+          [--config-file FILE|--config-dir DIR]
+mark favorite add <symbol>... [--config-file FILE|--config-dir DIR] [--create]
+mark favorite remove <symbol>... [--config-file FILE|--config-dir DIR] [--create]
+```
+
+Recent sort values are `count-desc`, `count-asc`, `recent-desc`, `recent-asc`,
+`used-desc`, and `used-asc`; `--sort` is only valid with `--recents`.
+
+Searches are case-insensitive substring matches. `--search` checks the name,
+description, argument, alternate argument, and groups. `--name`,
+`--description`, `--argument`, and `--group` can be combined; `--argument`
+checks both argument fields.
+
 ### Options
 
 | Flag | Short | Default | Description |
@@ -96,6 +200,8 @@ Supports `<trk>/<trkseg>/<trkpt>` track segments and `<rte>/<rtept>` routes.
 | `--format` | `-f` | `png` | Output format: `png`, `svg`, or `pdf` |
 | `--output-dir` | | `posters` | Existing writable directory for generated files |
 | `--gpx` | `-g` | — | GPX file; the trace defines the map area and is overlaid |
+| `--mark` | | — | Add a repeatable GPS mark |
+| `--marks-file` | | — | Load marks from a CSV file |
 | `--buffer` | | auto | Margin in meters between the trace and the poster edge |
 | `--route-color` | | theme/`#E63946` | Hex color for the GPS trace |
 | `--route-width` | | `medium` | Trace thickness: `thin`/`medium`/`thick`/`xthick` or a number |
@@ -105,6 +211,8 @@ Supports `<trk>/<trkseg>/<trkpt>` track segments and `<rte>/<rtept>` routes.
 | `--create` | | | Allow creation of explicitly selected settings/theme paths |
 | `--themes-dir` | | — | Additional custom theme directory |
 | `--theme-location` | | — | Restrict lookup to `cli`, `settings`, `current`, `os`, or `default` |
+| `--no-recents` | | | Do not record symbols used by this generation |
+| `--help` | `-h` | | Show command usage and options |
 
 Distance guide: 4000–6000m for small/dense centers (Venice), 8000–12000m for
 focused downtowns (Paris, Barcelona), 15000–20000m for full metros (Tokyo).
@@ -129,6 +237,28 @@ number of pixels are increased appropriately.
 | Fonts | Embedded Roboto + Google Fonts/WOFF2 (`internal/fonts`) |
 | Themes | Embedded JSON (`internal/theme`) |
 | Rendering | Layers, gradients, typography (`internal/render`) |
+
+### Symbols for Marks
+
+* Stored in [./assets/marks/symbols.csv](./assets/marks/symbols.csv)
+  * Table view of [symbols](./SYMBOLS.md)
+* List can be modified (symbols added, removed) and will be available after next build
+* Existing Columns:
+  * name: Mostly from `glyphname` from **Noto Fonts Symbols**
+  * Symbol: The symbol
+  * Description: One person's standardized description for symbol 
+  * Argument: Typically based on Description column
+  * Alt Argument: Alternative argument, typically shorter, sometimes references original name
+  * Group: Category to group symbols together for more easily locating the correct symbol
+  * spaced_name: Add spaces between parts of the `glyphname` (not used)
+  * Decimal: Unicode decimal (from **Noto Sans Unicode Characters**)
+  * unicode_number: Unicode number (From **Noto Fonts Symbols**)
+* Original sources of info:
+  * [Noto Fonts Symbols](https://github.com/notofonts/symbols.git)
+  * [Noto Sans Unicode Characters](http://zuga.net/articles/unicode-all-characters-supported-by-the-font-noto-sans/)
+* Symbols do not look the same in the lists as they do when they are added to the poster
+  * The poster uses the Noto Sans Symbols2 font, while the display will depend on how it's viewed.
+
 
 ## Notes on fidelity
 
