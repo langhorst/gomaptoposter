@@ -12,6 +12,7 @@ import (
 	"gomaptoposter/internal/config"
 	"gomaptoposter/internal/geo"
 	"gomaptoposter/internal/mark"
+	"gomaptoposter/internal/theme"
 )
 
 func TestParseLatLon(t *testing.T) {
@@ -134,6 +135,115 @@ func TestParseArgsFeatureFlags(t *testing.T) {
 	}
 	if opts.outputDir != "out" || opts.configDir != "cfg" || opts.themesDir != "themes" || opts.themeLocation != "cli" || !opts.saveSettings || !opts.createPaths {
 		t.Fatalf("unexpected feature options: %#v", opts)
+	}
+}
+
+func TestSettingsActions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := saveSettingsAction([]string{
+		"--config-file", path, "--create", "--city", "Paris", "--country", "France",
+		"--distance", "12000", "--all-themes", "--font-family", "Noto Sans",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	settings, found, err := config.Load(path, true)
+	if err != nil || !found {
+		t.Fatalf("saved settings = %#v, found=%v, err=%v", settings, found, err)
+	}
+	if settings.City != "Paris" || settings.Distance != 12000 || !settings.AllThemes {
+		t.Fatalf("unexpected saved settings: %#v", settings)
+	}
+
+	oldArgv := os.Args
+	os.Args = []string{"custom-poster"}
+	t.Cleanup(func() { os.Args = oldArgv })
+	output, err := captureMainOutput(t, func() error {
+		return showSettingsAction([]string{"--config-file", path})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, expected := range []string{"Saved settings:", "distance", "12000", "custom-poster", "--all-themes"} {
+		if !strings.Contains(output, expected) {
+			t.Errorf("show output missing %q: %s", expected, output)
+		}
+	}
+
+	exportPath := filepath.Join(t.TempDir(), "export.json")
+	if err := exportSettingsAction([]string{"--config-file", path, "--output", exportPath}); err != nil {
+		t.Fatal(err)
+	}
+	if err := exportSettingsAction([]string{"--config-file", path, "--output", exportPath}); err == nil {
+		t.Fatal("expected export overwrite error")
+	}
+	if err := exportSettingsAction([]string{"--config-file", path, "--output", exportPath, "--overwrite"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := deleteSettingsAction([]string{"distance", "all-themes", "--config-file", path}); err != nil {
+		t.Fatal(err)
+	}
+	settings, _, err = config.Load(path, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.Distance != 0 || settings.AllThemes {
+		t.Fatalf("deleted settings retained values: %#v", settings)
+	}
+}
+
+func TestSettingsActionsRequireExistingConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "missing.json")
+	if err := showSettingsAction([]string{"--config-file", path}); err == nil {
+		t.Fatal("expected missing config error from show")
+	}
+	if err := exportSettingsAction([]string{"--config-file", path}); err == nil {
+		t.Fatal("expected missing config error from export")
+	}
+	if err := deleteSettingsAction([]string{"distance", "--config-file", path}); err == nil {
+		t.Fatal("expected missing config error from delete")
+	}
+}
+
+func TestHelpUsesRequestedCommandName(t *testing.T) {
+	output, err := captureMainOutput(t, func() error {
+		return printCommandHelp("theme", "poster-tool")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output, "poster-tool theme list") || strings.Contains(output, "gomaptoposter theme list") {
+		t.Fatalf("unexpected command-specific help: %s", output)
+	}
+
+	output, err = captureMainOutput(t, func() error {
+		printExamples("poster-tool")
+		return nil
+	})
+	if !strings.Contains(output, "poster-tool --city") || strings.Contains(output, "gomaptoposter --city") {
+		t.Fatalf("unexpected general help: %s", output)
+	}
+}
+
+func TestCommandHelpHasConsistentSections(t *testing.T) {
+	for _, kind := range []string{"generate", "theme", "font", "mark", "settings"} {
+		t.Run(kind, func(t *testing.T) {
+			output, err := captureMainOutput(t, func() error {
+				return printCommandHelp(kind, "poster-tool")
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, section := range []string{"Usage:", "Examples:", "Options:", "Notes:"} {
+				if !strings.Contains(output, section) {
+					t.Errorf("help output missing %q: %s", section, output)
+				}
+			}
+			if strings.Contains(output, "gomaptoposter") || !strings.Contains(output, "poster-tool") {
+				t.Errorf("help output did not use supplied command name: %s", output)
+			}
+		})
 	}
 }
 
@@ -318,5 +428,140 @@ func TestParseArgsMarks(t *testing.T) {
 	}
 	if len(opts.marks) != 2 || opts.marks[0].Name != "Eiffel" || !opts.marks[1].Center || opts.marksFile != "marks.csv" {
 		t.Fatalf("unexpected marks options: %#v", opts)
+	}
+}
+
+func TestAddThemesReportsAllInputErrorsBeforeWriting(t *testing.T) {
+	inputDir := t.TempDir()
+	destDir := filepath.Join(t.TempDir(), "themes")
+	if err := os.WriteFile(filepath.Join(inputDir, "bad-one.json"), []byte(`{"name":"bad one","bg":"not-a-color"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(inputDir, "bad-two.json"), []byte(`{"name":"bad two","text":"not-a-color"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	valid := []byte(`{
+  "name": "valid",
+  "description": "valid theme",
+  "bg": "#000000",
+  "text": "#ffffff",
+  "gradient_color": "#000000",
+  "water": "#000000",
+  "parks": "#000000",
+  "road_motorway": "#000000",
+  "road_primary": "#000000",
+  "road_secondary": "#000000",
+  "road_tertiary": "#000000",
+  "road_residential": "#000000",
+  "road_default": "#000000"
+}`)
+	if err := os.WriteFile(filepath.Join(inputDir, "valid.json"), valid, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	output, err := captureMainOutput(t, func() error {
+		return addThemes([]string{inputDir, "--themes-dir", destDir, "--create"})
+	})
+	if err == nil {
+		t.Fatal("expected theme add to report validation errors")
+	}
+	for _, name := range []string{"bad-one.json", "bad-two.json"} {
+		if !strings.Contains(output, name) {
+			t.Errorf("error output missing %s: %s", name, output)
+		}
+	}
+	if !strings.Contains(output, "Error: theme ") || !strings.Contains(output, "(bad one): invalid theme") {
+		t.Fatalf("expected source-context error output: %s", output)
+	}
+	if strings.Contains(output, ": added") || strings.Contains(output, ": exists") {
+		t.Fatalf("theme results should be withheld when validation fails: %s", output)
+	}
+	if !strings.Contains(output, "Summary: ok=1, warnings=0, errors=2, total=3") {
+		t.Fatalf("unexpected error summary: %s", output)
+	}
+	if _, statErr := os.Stat(filepath.Join(destDir, "valid.json")); !os.IsNotExist(statErr) {
+		t.Fatalf("valid theme was written despite input errors: %v", statErr)
+	}
+}
+
+func TestAddThemesKeepsSanitizedSourceFilename(t *testing.T) {
+	inputDir := t.TempDir()
+	destDir := filepath.Join(t.TempDir(), "themes")
+	filename := "water_-_deep_blue.json"
+	data := []byte(`{
+	  "name": "Water - Deep Blue",
+  "description": "valid theme",
+  "bg": "#000000",
+  "text": "#ffffff",
+  "gradient_color": "#000000",
+  "water": "#000000",
+  "parks": "#000000",
+  "road_motorway": "#000000",
+  "road_primary": "#000000",
+  "road_secondary": "#000000",
+  "road_tertiary": "#000000",
+  "road_residential": "#000000",
+  "road_default": "#000000"
+}`)
+	if err := os.WriteFile(filepath.Join(inputDir, filename), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	output, err := captureMainOutput(t, func() error {
+		return addThemes([]string{inputDir, "--themes-dir", destDir, "--create", "--keep-filename"})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output, "Warning: theme ") || !strings.Contains(output, "(Water - Deep Blue): source filename contains suspect characters") {
+		t.Fatalf("expected suspect filename warning, got: %s", output)
+	}
+	if !strings.Contains(output, "Water - Deep Blue: added") {
+		t.Fatalf("expected added result, got: %s", output)
+	}
+	if !strings.Contains(output, "Summary: added=1, exists=0, warnings=1, total=1") {
+		t.Fatalf("unexpected added summary: %s", output)
+	}
+	if _, err := os.Stat(filepath.Join(destDir, filename)); err != nil {
+		t.Fatalf("source filename was not preserved: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(destDir, "water_deep_blue.json")); !os.IsNotExist(err) {
+		t.Fatalf("name-derived filename was installed: %v", err)
+	}
+	resolver := theme.Resolver{CLI: destDir}
+	ref, err := resolver.Find("water_-_deep_blue", "")
+	if err != nil {
+		t.Fatalf("sanitized theme could not be loaded: %v", err)
+	}
+	if ref.Source != theme.SourceCLI {
+		t.Fatalf("loaded theme source = %q, want %q", ref.Source, theme.SourceCLI)
+	}
+	output, err = captureMainOutput(t, func() error {
+		return addThemes([]string{inputDir, "--themes-dir", destDir, "--keep-filename"})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output, "Water - Deep Blue: exists") {
+		t.Fatalf("expected existing result, got: %s", output)
+	}
+	if !strings.Contains(output, "Summary: added=0, exists=1, warnings=1, total=1") {
+		t.Fatalf("unexpected existing summary: %s", output)
+	}
+}
+
+func TestThemeSourceFilenamePreservesDashesAmpersandsAndUnderscores(t *testing.T) {
+	cases := map[string]string{
+		"water_-_deep_blue.json": "water_-_deep_blue",
+		"red&blue--_.json":       "red&blue--_",
+	}
+	for input, want := range cases {
+		got, err := themeSourceFilename(input)
+		if err != nil {
+			t.Fatalf("themeSourceFilename(%q): %v", input, err)
+		}
+		if got != want {
+			t.Errorf("themeSourceFilename(%q) = %q, want %q", input, got, want)
+		}
 	}
 }

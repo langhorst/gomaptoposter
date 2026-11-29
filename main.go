@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/paulmach/orb"
 
@@ -77,22 +78,58 @@ var qualityValues = map[string]float64{
 }
 
 func main() {
+	commandName := os.Args[0]
 	if len(os.Args) == 1 {
-		printExamples()
+		printExamples(commandName)
 		return
 	}
-	if len(os.Args) >= 3 && (os.Args[1] == "theme" || os.Args[1] == "font" || os.Args[1] == "mark") {
-		if err := runAction(action{kind: os.Args[1], subcommand: os.Args[2], args: os.Args[3:]}); err != nil {
+	if os.Args[1] == "help" {
+		if len(os.Args) == 2 {
+			printExamples(commandName)
+			return
+		}
+		if len(os.Args) != 3 {
+			fmt.Println("Error: help accepts at most one command")
+			os.Exit(1)
+		}
+		if err := printCommandHelp(os.Args[2], commandName); err != nil {
 			fmt.Printf("Error: %v\n", err)
 			os.Exit(1)
 		}
 		return
 	}
 
+	if isActionCommand(os.Args[1]) {
+		kind := os.Args[1]
+		if kind == "generate" {
+			if len(os.Args) >= 3 && (isHelpToken(os.Args[2]) || os.Args[2] == "help" || containsHelp(os.Args[3:])) {
+				if err := printCommandHelp(kind, commandName); err != nil {
+					fmt.Printf("Error: %v\n", err)
+					os.Exit(1)
+				}
+				return
+			}
+			// The remaining arguments use the normal poster-generation parser.
+			os.Args = append([]string{os.Args[0]}, os.Args[2:]...)
+		} else {
+			if len(os.Args) < 3 || isHelpToken(os.Args[2]) || os.Args[2] == "help" || containsHelp(os.Args[3:]) {
+				if err := printCommandHelp(kind, commandName); err != nil {
+					fmt.Printf("Error: %v\n", err)
+					os.Exit(1)
+				}
+				return
+			}
+			if err := runAction(action{kind: kind, subcommand: os.Args[2], args: os.Args[3:]}); err != nil {
+				fmt.Printf("Error: %v\n", err)
+				os.Exit(1)
+			}
+			return
+		}
+	}
 	opts, explicit, err := parseArgsMeta(os.Args[1:])
 	if err != nil {
 		fmt.Printf("Error: %v\n\n", err)
-		printExamples()
+		printExamples(commandName)
 		os.Exit(1)
 	}
 	settingsPath, dataDir, settingsExplicit, err := config.Paths(opts.configFile, opts.configDir)
@@ -138,7 +175,7 @@ func main() {
 	if opts.gpx == "" && (opts.city == "" || opts.country == "") {
 		fmt.Println("Error: --city and --country are required (or pass --gpx <file>).")
 		fmt.Println()
-		printExamples()
+		printExamples(commandName)
 		os.Exit(1)
 	}
 
@@ -497,7 +534,7 @@ func parseArgsMeta(args []string) (options, map[string]bool, error) {
 
 		// Help.
 		if key == "--help" || key == "-h" {
-			printExamples()
+			printExamples(executableName())
 			os.Exit(0)
 		}
 
@@ -738,6 +775,212 @@ func validateOutputDir(dir string) error {
 	return nil
 }
 
+func executableName() string {
+	if len(os.Args) == 0 || os.Args[0] == "" {
+		return "gomaptoposter"
+	}
+	return os.Args[0]
+}
+
+func isActionCommand(s string) bool {
+	switch s {
+	case "generate", "theme", "font", "mark", "settings":
+		return true
+	default:
+		return false
+	}
+}
+
+func isHelpToken(s string) bool {
+	return s == "-h" || s == "--help"
+}
+
+func containsHelp(args []string) bool {
+	for _, arg := range args {
+		if isHelpToken(arg) {
+			return true
+		}
+	}
+	return false
+}
+
+func printCommandHelp(kind, command string) error {
+	switch kind {
+	case "generate":
+		fmt.Printf(`
+Usage:
+  %[1]s generate --city <city> --country <country> [options]
+  %[1]s generate --gpx <file> [options]
+
+Examples:
+  %[1]s generate -c "New York" -C "USA" -t noir -d 12000
+  %[1]s generate --gpx ride.gpx -t noir
+  %[1]s generate --gpx run.gpx --route-color "#00E5FF" --route-width thick
+
+Options:
+  --city, -c             City name (required unless --gpx)
+  --country, -C          Country name (required unless --gpx)
+  --gpx, -g              GPX file; the trace defines the map area
+  --mark                 Add a repeatable map mark
+  --marks-file           CSV file of map marks
+  --buffer               Route margin in meters (default: automatic)
+  --route-color          GPS trace color (default: theme or #E63946)
+  --route-width          Trace thickness: thin, medium, thick, xthick, or a number
+  --latitude, -lat       Override latitude center point
+  --longitude, -long     Override longitude center point
+  --country-label        Override country text displayed on the poster
+  --theme, -t            Theme filename stem (default: terracotta)
+  --all-themes           Generate posters for all themes
+  --distance, -d         Map radius in meters (default: 18000)
+  --width, -W            Image width in inches (default: 12, maximum: 20)
+  --height, -H           Image height in inches (default: 16, maximum: 20)
+  --quality, -q          PNG quality: low, standard, high, or ultra
+  --display-city, -dc    Custom display name for the city
+  --display-country, -dC Custom display name for the country
+  --font-family          Google Fonts family name
+  --format, -f           Output format: png, svg, or pdf (default: png)
+  --output-dir           Existing writable poster output directory
+  --config-file          Settings JSON file
+  --config-dir           Settings directory containing config.json
+  --themes-dir           Additional custom theme directory
+  --theme-location       Theme source: cli, settings, current, os, or default
+  --save-settings        Save effective settings before generation
+  --create               Create explicitly selected settings/theme paths
+  --no-recents           Do not record symbols used by this generation
+  --help, -h             Show this help
+
+Notes:
+  Distance guide:
+    4000-6000m   Small/dense cities (Venice, Amsterdam old center)
+    8000-12000m  Medium cities, focused downtown (Paris, Barcelona)
+    15000-20000m Large metros, full city view (Tokyo, Mumbai)
+
+  Generated posters are saved to the 'posters/' directory unless told otherwise.
+
+  The legacy flag-only form remains supported: %[1]s --city <city> --country <country>
+  Use --gpx instead of --city and --country when generating from a route.
+`, command)
+	case "theme":
+		fmt.Printf(`
+Usage:
+  %[1]s theme list [options]
+  %[1]s theme add <file-or-directory>... [options]
+  %[1]s theme export <name> [options]
+
+Examples:
+  %[1]s theme list
+  %[1]s theme add --create custom-theme.json
+  %[1]s theme export noir > noir.json
+
+Options:
+  --config-file FILE      Settings JSON file
+  --config-dir DIR        Settings directory containing config.json
+  --themes-dir DIR        Additional custom theme directory
+  --help, -h              Show this help
+  theme add:
+    --overwrite             Replace an existing theme and retain a backup
+    --create                Create a missing destination directory
+    --keep-filename         Keep each source filename unchanged; warn on suspect characters
+  theme export:
+    --output FILE           Write JSON to a new file instead of stdout
+    --theme-location SOURCE Restrict lookup to cli, settings, current, os, or default
+
+Notes:
+  theme export refuses to overwrite an existing output file.
+`, command)
+	case "font":
+		fmt.Printf(`
+Usage:
+  %[1]s font list [options]
+
+Examples:
+  %[1]s font list
+  %[1]s font list --search "Roboto"
+
+Options:
+  --search TEXT            Filter by font family or filename
+  --help, -h               Show this help
+
+Notes:
+  Font searches are case-insensitive and inspect both family names and filenames.
+`, command)
+	case "mark":
+		fmt.Printf(`
+Usage:
+  %[1]s mark list [options]
+  %[1]s mark favorite add <symbol>... [options]
+  %[1]s mark favorite remove <symbol>... [options]
+
+Examples:
+  %[1]s mark list --search arrow
+  %[1]s mark list --favorites --format markdown
+  %[1]s mark favorite add star-circle asterisk-8 --create
+  %[1]s mark favorite remove star-circle
+
+Options:
+  --config-file FILE      Settings JSON file
+  --config-dir DIR        Settings directory containing config.json
+  --help, -h              Show this help
+  mark list:
+    --search TEXT           Search name, description, argument, or groups
+    --name TEXT             Filter by symbol name
+    --description TEXT      Filter by description
+    --argument TEXT         Filter by argument or alternate argument
+    --group TEXT            Filter by group
+    --favorites             Show only favorite symbols
+    --recents               Show only recently used symbols
+    --sort SORT             Sort recents: count-desc, count-asc, recent-desc,
+                            recent-asc, used-desc, or used-asc
+    --extended              Include favorite and recent usage columns
+    --no-extended           Suppress extended columns
+    --format FORMAT         Output format: table, csv, or markdown
+  mark favorite add/remove:
+    <symbol>...             One or more symbol names or aliases
+    --create                Create a missing settings directory
+
+Notes:
+  Favorite and recent lists enable extended columns automatically.
+  Use --no-extended to suppress those columns.
+`, command)
+	case "settings":
+		fmt.Printf(`
+Usage:
+  %[1]s settings save [generation options]
+  %[1]s settings show [options]
+  %[1]s settings export [options]
+  %[1]s settings delete <item>... [options]
+
+Examples:
+  %[1]s settings save --city "Paris" --country "France" --create
+  %[1]s settings show
+  %[1]s settings export --output settings.json
+  %[1]s settings delete distance width
+
+Options:
+  --config-file FILE       Settings JSON file
+  --config-dir DIR         Settings directory containing config.json
+  --help, -h               Show this help
+  settings save:
+    Generation options       Accepts the same options as %[1]s generate
+    --create                 Create a missing settings directory
+  settings show:
+  settings export:
+    --output FILE            Write JSON to a new file instead of stdout
+    --overwrite              Permit replacing an existing output file
+  settings delete:
+    <item>...                Saved setting names, such as distance or font-family
+
+Notes:
+  show, export, and delete require an existing settings file.
+  Delete items by their CLI names, including distance, font-family, all-themes,
+  and favorite-symbols.
+`, command)
+	default:
+		return fmt.Errorf("unknown help topic %q", kind)
+	}
+	return nil
+}
+
 func runAction(a action) error {
 	switch a.kind {
 	case "font":
@@ -776,6 +1019,8 @@ func runAction(a action) error {
 		}
 	case "theme":
 		switch a.subcommand {
+		case "list":
+			return listThemesAction(a.args)
 		case "add":
 			return addThemes(a.args)
 		case "export":
@@ -783,9 +1028,360 @@ func runAction(a action) error {
 		default:
 			return fmt.Errorf("unknown theme command %q", a.subcommand)
 		}
+	case "settings":
+		switch a.subcommand {
+		case "save":
+			return saveSettingsAction(a.args)
+		case "show":
+			return showSettingsAction(a.args)
+		case "export":
+			return exportSettingsAction(a.args)
+		case "delete":
+			return deleteSettingsAction(a.args)
+		default:
+			return fmt.Errorf("unknown settings command %q", a.subcommand)
+		}
 	default:
 		return fmt.Errorf("unknown command %q", a.kind)
 	}
+}
+
+func listThemesAction(args []string) error {
+	o, err := parseThemeAction(args)
+	if err != nil {
+		return err
+	}
+	if len(o.inputs) != 0 {
+		return fmt.Errorf("theme list does not accept positional arguments")
+	}
+	path, dataDir, _, err := config.Paths(o.configFile, o.configDir)
+	if err != nil {
+		return err
+	}
+	r := theme.Resolver{CLI: o.dir, Current: "themes", OS: filepath.Join(dataDir, "themes")}
+	if o.configDir != "" || os.Getenv("GOMAPTOPOSTER_CONFIG_DIR") != "" {
+		r.Settings = filepath.Join(filepath.Dir(path), "themes")
+	}
+	listThemes(r)
+	return nil
+}
+
+type settingsActionOptions struct {
+	configFile, configDir, output string
+	overwrite                     bool
+	inputs                        []string
+}
+
+func parseSettingsActionArgs(args []string, allowOutput, allowInputs bool) (settingsActionOptions, error) {
+	o := settingsActionOptions{}
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if !strings.HasPrefix(arg, "-") {
+			if !allowInputs {
+				return o, fmt.Errorf("unexpected settings argument %q", arg)
+			}
+			o.inputs = append(o.inputs, arg)
+			continue
+		}
+		key, inline, hasInline := arg, "", false
+		if eq := strings.IndexByte(arg, '='); eq >= 0 {
+			key, inline, hasInline = arg[:eq], arg[eq+1:], true
+		}
+		switch key {
+		case "--config-file", "--config-dir":
+			value := inline
+			if !hasInline {
+				if i+1 >= len(args) {
+					return o, fmt.Errorf("flag %s requires a value", key)
+				}
+				i++
+				value = args[i]
+			}
+			if key == "--config-file" {
+				o.configFile = value
+			} else {
+				o.configDir = value
+			}
+		case "--output":
+			if !allowOutput {
+				return o, fmt.Errorf("unknown settings argument %q", arg)
+			}
+			value := inline
+			if !hasInline {
+				if i+1 >= len(args) {
+					return o, fmt.Errorf("flag %s requires a value", key)
+				}
+				i++
+				value = args[i]
+			}
+			o.output = value
+		case "--overwrite":
+			if !allowOutput {
+				return o, fmt.Errorf("unknown settings argument %q", arg)
+			}
+			o.overwrite = true
+		default:
+			return o, fmt.Errorf("unknown settings argument %q", arg)
+		}
+	}
+	return o, nil
+}
+
+func saveSettingsAction(args []string) error {
+	opts, explicit, err := parseArgsMeta(args)
+	if err != nil {
+		return err
+	}
+	path, _, settingsExplicit, err := config.Paths(opts.configFile, opts.configDir)
+	if err != nil {
+		return err
+	}
+	loaded, found, err := config.Load(path, settingsExplicit)
+	if err != nil {
+		return err
+	}
+	if found {
+		applySettings(&opts, loaded, explicit)
+	}
+	if err := config.Save(path, settingsFromOptions(opts), opts.createPaths || !settingsExplicit); err != nil {
+		return err
+	}
+	fmt.Printf("Settings saved to %s\n", path)
+	return nil
+}
+
+func loadSavedSettings(configFile, configDir string) (config.Settings, string, error) {
+	path, _, explicit, err := config.Paths(configFile, configDir)
+	if err != nil {
+		return config.Settings{}, "", err
+	}
+	settings, found, err := config.Load(path, explicit)
+	if err != nil {
+		return config.Settings{}, "", err
+	}
+	if !found {
+		return config.Settings{}, "", fmt.Errorf("settings file %s does not exist", path)
+	}
+	return settings, path, nil
+}
+
+type settingsField struct {
+	name    string
+	flag    string
+	boolean bool
+	value   func(config.Settings) string
+}
+
+func settingsFields() []settingsField {
+	return []settingsField{
+		{name: "city", flag: "--city", value: func(s config.Settings) string { return s.City }},
+		{name: "country", flag: "--country", value: func(s config.Settings) string { return s.Country }},
+		{name: "latitude", flag: "--latitude", value: func(s config.Settings) string { return s.Latitude }},
+		{name: "longitude", flag: "--longitude", value: func(s config.Settings) string { return s.Longitude }},
+		{name: "country-label", flag: "--country-label", value: func(s config.Settings) string { return s.CountryLabel }},
+		{name: "theme", flag: "--theme", value: func(s config.Settings) string { return s.Theme }},
+		{name: "all-themes", flag: "--all-themes", boolean: true, value: func(s config.Settings) string {
+			if s.AllThemes {
+				return "true"
+			}
+			return ""
+		}},
+		{name: "distance", flag: "--distance", value: func(s config.Settings) string {
+			if s.Distance == 0 {
+				return ""
+			}
+			return strconv.Itoa(s.Distance)
+		}},
+		{name: "width", flag: "--width", value: func(s config.Settings) string {
+			if s.Width == 0 {
+				return ""
+			}
+			return strconv.FormatFloat(s.Width, 'g', -1, 64)
+		}},
+		{name: "height", flag: "--height", value: func(s config.Settings) string {
+			if s.Height == 0 {
+				return ""
+			}
+			return strconv.FormatFloat(s.Height, 'g', -1, 64)
+		}},
+		{name: "quality", flag: "--quality", value: func(s config.Settings) string {
+			if s.Quality == 0 {
+				return ""
+			}
+			for name, value := range qualityValues {
+				if s.Quality == value {
+					return name
+				}
+			}
+			return strconv.FormatFloat(s.Quality, 'g', -1, 64)
+		}},
+		{name: "display-city", flag: "--display-city", value: func(s config.Settings) string { return s.DisplayCity }},
+		{name: "display-country", flag: "--display-country", value: func(s config.Settings) string { return s.DisplayCtry }},
+		{name: "font-family", flag: "--font-family", value: func(s config.Settings) string { return s.FontFamily }},
+		{name: "format", flag: "--format", value: func(s config.Settings) string { return s.Format }},
+		{name: "gpx", flag: "--gpx", value: func(s config.Settings) string { return s.GPX }},
+		{name: "buffer", flag: "--buffer", value: func(s config.Settings) string {
+			if s.Buffer == 0 {
+				return ""
+			}
+			return strconv.FormatFloat(s.Buffer, 'g', -1, 64)
+		}},
+		{name: "route-color", flag: "--route-color", value: func(s config.Settings) string { return s.RouteColor }},
+		{name: "route-width", flag: "--route-width", value: func(s config.Settings) string { return s.RouteWidth }},
+		{name: "output-dir", flag: "--output-dir", value: func(s config.Settings) string { return s.OutputDir }},
+		{name: "favorite-symbols", value: func(s config.Settings) string { return strings.Join(s.FavoriteSymbols, ", ") }},
+	}
+}
+
+func showSettingsAction(args []string) error {
+	o, err := parseSettingsActionArgs(args, false, false)
+	if err != nil {
+		return err
+	}
+	settings, _, err := loadSavedSettings(o.configFile, o.configDir)
+	if err != nil {
+		return err
+	}
+	fmt.Println("Saved settings:")
+	printed := false
+	for _, field := range settingsFields() {
+		if value := field.value(settings); value != "" {
+			fmt.Printf("  %-18s %s\n", field.name, value)
+			printed = true
+		}
+	}
+	if !printed {
+		fmt.Println("  (none)")
+	}
+	fmt.Println()
+	fmt.Printf("Command:\n  %s\n", settingsCommand(settings, executableName()))
+	return nil
+}
+
+func settingsCommand(settings config.Settings, command string) string {
+	parts := []string{command}
+	for _, field := range settingsFields() {
+		value := field.value(settings)
+		if value == "" || field.flag == "" {
+			continue
+		}
+		parts = append(parts, field.flag)
+		if !field.boolean {
+			parts = append(parts, shellQuote(value))
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
+func shellQuote(value string) string {
+	if value != "" && strings.IndexFunc(value, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z') && !(r >= 'A' && r <= 'Z') && !(r >= '0' && r <= '9') && strings.ContainsRune("._/-:", r)
+	}) == -1 {
+		return value
+	}
+	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
+}
+
+func exportSettingsAction(args []string) error {
+	o, err := parseSettingsActionArgs(args, true, false)
+	if err != nil {
+		return err
+	}
+	settings, _, err := loadSavedSettings(o.configFile, o.configDir)
+	if err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(settings, "", "  ")
+	if err != nil {
+		return err
+	}
+	data = append(data, '\n')
+	if o.output == "" {
+		_, err = os.Stdout.Write(data)
+		return err
+	}
+	if _, err := os.Stat(o.output); err == nil && !o.overwrite {
+		return fmt.Errorf("refusing to overwrite %s (use --overwrite)", o.output)
+	} else if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return os.WriteFile(o.output, data, 0o644)
+}
+
+func deleteSettingsAction(args []string) error {
+	o, err := parseSettingsActionArgs(args, false, true)
+	if err != nil {
+		return err
+	}
+	if len(o.inputs) == 0 {
+		return fmt.Errorf("settings delete requires at least one item")
+	}
+	settings, path, err := loadSavedSettings(o.configFile, o.configDir)
+	if err != nil {
+		return err
+	}
+	for _, item := range o.inputs {
+		if !clearSetting(&settings, item) {
+			return fmt.Errorf("unknown settings item %q", item)
+		}
+	}
+	if err := config.Save(path, settings, false); err != nil {
+		return err
+	}
+	fmt.Printf("Settings updated at %s\n", path)
+	return nil
+}
+
+func clearSetting(settings *config.Settings, item string) bool {
+	name := strings.TrimLeft(item, "-")
+	name = strings.ReplaceAll(name, "_", "-")
+	switch name {
+	case "city":
+		settings.City = ""
+	case "country":
+		settings.Country = ""
+	case "latitude":
+		settings.Latitude = ""
+	case "longitude":
+		settings.Longitude = ""
+	case "country-label":
+		settings.CountryLabel = ""
+	case "theme":
+		settings.Theme = ""
+	case "all-themes":
+		settings.AllThemes = false
+	case "distance", "d":
+		settings.Distance = 0
+	case "width":
+		settings.Width = 0
+	case "height":
+		settings.Height = 0
+	case "quality":
+		settings.Quality = 0
+	case "display-city":
+		settings.DisplayCity = ""
+	case "display-country":
+		settings.DisplayCtry = ""
+	case "font-family":
+		settings.FontFamily = ""
+	case "format":
+		settings.Format = ""
+	case "gpx":
+		settings.GPX = ""
+	case "buffer":
+		settings.Buffer = 0
+	case "route-color":
+		settings.RouteColor = ""
+	case "route-width":
+		settings.RouteWidth = ""
+	case "output-dir":
+		settings.OutputDir = ""
+	case "favorite-symbols":
+		settings.FavoriteSymbols = nil
+	default:
+		return false
+	}
+	return true
 }
 
 func listMarks(args []string) error {
@@ -1060,7 +1656,7 @@ func mustCatalogOrder(set map[string]bool) []string {
 
 type themeActionOptions struct {
 	dir, output, location, configFile, configDir, search string
-	overwrite, create                                    bool
+	overwrite, create, keepFilename                      bool
 	inputs                                               []string
 }
 
@@ -1078,6 +1674,10 @@ func parseThemeAction(args []string) (themeActionOptions, error) {
 		}
 		if a == "--create" {
 			o.create = true
+			continue
+		}
+		if a == "--keep-filename" {
+			o.keepFilename = true
 			continue
 		}
 		if i+1 >= len(args) {
@@ -1114,6 +1714,31 @@ func sourceFromString(s string) (theme.Source, error) {
 	return "", fmt.Errorf("invalid theme location %q (use cli, settings, current, os, or default)", s)
 }
 
+func themeSourceFilename(path string) (string, error) {
+	base := filepath.Base(path)
+	filename := strings.TrimSuffix(base, filepath.Ext(base))
+	if filename == "" {
+		return "", fmt.Errorf("source filename %q has an empty stem", base)
+	}
+	return filename, nil
+}
+
+func themeFilenameHasSuspectCharacters(filename string) bool {
+	return strings.IndexFunc(filename, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_' && r != '.'
+	}) >= 0
+}
+
+func themeNameFromBytes(data []byte) string {
+	var raw struct {
+		Name string `json:"name"`
+	}
+	if err := json.Unmarshal(data, &raw); err == nil && strings.TrimSpace(raw.Name) != "" {
+		return raw.Name
+	}
+	return "unknown"
+}
+
 func addThemes(args []string) error {
 	o, err := parseThemeAction(args)
 	if err != nil {
@@ -1122,16 +1747,48 @@ func addThemes(args []string) error {
 	if len(o.inputs) == 0 {
 		return fmt.Errorf("theme add requires one or more files or directories")
 	}
+	errorCount := 0
+	warningCount := 0
+	totalCount := 0
+	reportError := func(err error) {
+		fmt.Printf("Error: %v\n", err)
+		errorCount++
+	}
+	reportThemeError := func(path, name string, err error) {
+		if name == "" {
+			name = "unknown"
+		}
+		fmt.Printf("Error: theme %s (%s): %v\n", path, name, err)
+		errorCount++
+	}
+	reportThemeWarning := func(path, name, message string) {
+		if name == "" {
+			name = "unknown"
+		}
+		fmt.Printf("Warning: theme %s (%s): %s\n", path, name, message)
+		warningCount++
+	}
+	printSummary := func(ok, added, exists int) {
+		if errorCount > 0 {
+			fmt.Printf("Summary: ok=%d, warnings=%d, errors=%d, total=%d\n", ok, warningCount, errorCount, totalCount)
+			return
+		}
+		fmt.Printf("Summary: added=%d, exists=%d, warnings=%d, total=%d\n", added, exists, warningCount, totalCount)
+	}
 	var files []string
 	for _, input := range o.inputs {
 		info, err := os.Stat(input)
 		if err != nil {
-			return err
+			totalCount++
+			reportThemeError(input, "", fmt.Errorf("reading theme input: %w", err))
+			continue
 		}
 		if info.IsDir() {
 			entries, err := os.ReadDir(input)
 			if err != nil {
-				return err
+				totalCount++
+				reportThemeError(input, "", fmt.Errorf("reading theme directory: %w", err))
+				continue
 			}
 			for _, e := range entries {
 				if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".json") {
@@ -1144,51 +1801,82 @@ func addThemes(args []string) error {
 	}
 	type candidate struct {
 		name     string
+		source   string
 		filename string
 		data     []byte
+		result   string
 	}
 	candidates := make([]candidate, 0, len(files))
 	names, filenames := map[string]bool{}, map[string]bool{}
 	for _, file := range files {
+		totalCount++
 		data, err := os.ReadFile(file)
 		if err != nil {
-			return err
+			reportThemeError(file, "", fmt.Errorf("reading theme file: %w", err))
+			continue
 		}
 		th, filename, err := theme.ValidateBytes(data)
 		if err != nil {
-			return fmt.Errorf("invalid theme %s: %w", file, err)
+			reportThemeError(file, themeNameFromBytes(data), fmt.Errorf("invalid theme: %w", err))
+			continue
+		}
+		if o.keepFilename {
+			filename, err = themeSourceFilename(file)
+			if err != nil {
+				reportThemeError(file, th.Name, err)
+				continue
+			}
+			if themeFilenameHasSuspectCharacters(filename) {
+				reportThemeWarning(file, th.Name, "source filename contains suspect characters; keeping it unchanged")
+			}
 		}
 		if names[th.Name] {
-			return fmt.Errorf("multiple submitted files have theme name %q", th.Name)
+			reportThemeError(file, th.Name, fmt.Errorf("multiple submitted files have theme name %q", th.Name))
+			continue
 		}
 		if filenames[filename] {
-			return fmt.Errorf("multiple submitted files resolve to filename %q.json", filename)
+			reportThemeError(file, th.Name, fmt.Errorf("multiple submitted files resolve to filename %q.json", filename))
+			continue
 		}
 		names[th.Name], filenames[filename] = true, true
-		candidates = append(candidates, candidate{th.Name, filename, data})
+		candidates = append(candidates, candidate{name: th.Name, source: file, filename: filename, data: data, result: "added"})
+	}
+	if errorCount > 0 {
+		printSummary(len(candidates), 0, 0)
+		return fmt.Errorf("theme add found %d error(s)", errorCount)
 	}
 	dest := o.dir
 	if dest == "" {
 		dataDir, err := config.DataDir()
 		if err != nil {
-			return err
+			reportError(fmt.Errorf("locating theme directory: %w", err))
+			printSummary(len(candidates), 0, 0)
+			return fmt.Errorf("theme add found %d error(s)", errorCount)
 		}
 		dest = filepath.Join(dataDir, "themes")
 	}
 	if _, err := os.Stat(dest); os.IsNotExist(err) {
 		if o.dir != "" && !o.create {
-			return fmt.Errorf("theme directory %s does not exist (use --create)", dest)
+			reportThemeError(dest, "unknown", fmt.Errorf("theme directory does not exist (use --create)"))
+			printSummary(len(candidates), 0, 0)
+			return fmt.Errorf("theme add found %d error(s)", errorCount)
 		}
 		if err := os.MkdirAll(dest, 0o755); err != nil {
-			return err
+			reportThemeError(dest, "unknown", fmt.Errorf("creating theme directory: %w", err))
+			printSummary(len(candidates), 0, 0)
+			return fmt.Errorf("theme add found %d error(s)", errorCount)
 		}
 	} else if err != nil {
-		return err
+		reportThemeError(dest, "unknown", fmt.Errorf("checking theme directory: %w", err))
+		printSummary(len(candidates), 0, 0)
+		return fmt.Errorf("theme add found %d error(s)", errorCount)
 	}
 	// Check the complete destination identity set before changing any files.
 	entries, err := os.ReadDir(dest)
 	if err != nil {
-		return err
+		reportThemeError(dest, "unknown", fmt.Errorf("reading theme directory: %w", err))
+		printSummary(len(candidates), 0, 0)
+		return fmt.Errorf("theme add found %d error(s)", errorCount)
 	}
 	existingNames, existingFiles := map[string]string{}, map[string]string{}
 	for _, entry := range entries {
@@ -1201,56 +1889,96 @@ func addThemes(args []string) error {
 		}
 		data, err := os.ReadFile(filepath.Join(dest, entry.Name()))
 		if err != nil {
-			return err
+			reportThemeError(filepath.Join(dest, entry.Name()), "", fmt.Errorf("reading existing theme: %w", err))
+			continue
 		}
 		th, _, err := theme.ValidateBytes(data)
 		if err != nil {
-			return fmt.Errorf("invalid existing theme %s: %w", entry.Name(), err)
+			reportThemeError(filepath.Join(dest, entry.Name()), themeNameFromBytes(data), fmt.Errorf("invalid existing theme: %w", err))
+			continue
 		}
 		existingNames[th.Name] = stem
 		existingFiles[stem] = th.Name
 	}
 	for _, c := range candidates {
 		if stem, ok := existingNames[c.name]; ok && stem != c.filename {
-			return fmt.Errorf("theme name %q already exists in %s", c.name, stem+".json")
+			reportThemeError(c.source, c.name, fmt.Errorf("theme name %q already exists in %s", c.name, stem+".json"))
 		}
 		if other, ok := existingFiles[c.filename]; ok && other != c.name && !o.overwrite {
-			return fmt.Errorf("theme filename %q.json already belongs to theme %q (use --overwrite)", c.filename, other)
+			reportThemeError(c.source, c.name, fmt.Errorf("theme filename %q.json already belongs to theme %q (use --overwrite)", c.filename, other))
 		}
 	}
-	for _, c := range candidates {
+	type backupPlan struct {
+		target, backup, source, name string
+	}
+	backups := []backupPlan{}
+	for i := range candidates {
+		c := &candidates[i]
 		target := filepath.Join(dest, c.filename+".json")
 		old, err := os.ReadFile(target)
 		if os.IsNotExist(err) {
 			continue
 		}
 		if err != nil {
-			return err
+			reportThemeError(c.source, c.name, fmt.Errorf("reading destination theme: %w", err))
+			continue
 		}
 		if bytes.Equal(old, c.data) {
+			c.result = "exists"
 			continue
 		}
 		if !o.overwrite {
-			return fmt.Errorf("theme filename %q.json already exists (use --overwrite)", c.filename)
+			reportThemeError(c.source, c.name, fmt.Errorf("theme filename %q.json already exists (use --overwrite)", c.filename))
+			continue
 		}
 		stat, err := os.Stat(target)
 		if err != nil {
-			return err
+			reportThemeError(c.source, c.name, fmt.Errorf("stat destination theme: %w", err))
+			continue
 		}
 		stamp := stat.ModTime().Format("20060102_150405.000000000")
 		backup := filepath.Join(dest, c.filename+"."+stamp+".json")
 		if _, err := os.Stat(backup); err == nil {
-			return fmt.Errorf("backup filename collision for theme %q", c.filename)
+			reportThemeError(c.source, c.name, fmt.Errorf("backup filename collision for theme %q", c.filename))
+			continue
+		} else if !os.IsNotExist(err) {
+			reportThemeError(c.source, c.name, fmt.Errorf("checking backup filename: %w", err))
+			continue
 		}
-		if err := os.Rename(target, backup); err != nil {
-			return err
+		backups = append(backups, backupPlan{target: target, backup: backup, source: c.source, name: c.name})
+	}
+	if errorCount > 0 {
+		printSummary(len(candidates), 0, 0)
+		return fmt.Errorf("theme add found %d error(s)", errorCount)
+	}
+	for _, plan := range backups {
+		if err := os.Rename(plan.target, plan.backup); err != nil {
+			reportThemeError(plan.source, plan.name, fmt.Errorf("backing up existing theme: %w", err))
 		}
+	}
+	if errorCount > 0 {
+		printSummary(len(candidates), 0, 0)
+		return fmt.Errorf("theme add found %d error(s)", errorCount)
 	}
 	for _, c := range candidates {
 		if err := os.WriteFile(filepath.Join(dest, c.filename+".json"), c.data, 0o644); err != nil {
-			return err
+			reportThemeError(c.source, c.name, fmt.Errorf("writing theme: %w", err))
 		}
 	}
+	if errorCount > 0 {
+		printSummary(len(candidates), 0, 0)
+		return fmt.Errorf("theme add found %d error(s)", errorCount)
+	}
+	addedCount, existsCount := 0, 0
+	for _, c := range candidates {
+		fmt.Printf("%s: %s\n", c.name, c.result)
+		if c.result == "exists" {
+			existsCount++
+		} else {
+			addedCount++
+		}
+	}
+	printSummary(len(candidates), addedCount, existsCount)
 	return nil
 }
 
@@ -1367,27 +2095,31 @@ func listThemes(resolver theme.Resolver) {
 	}
 }
 
-func printExamples() {
-	fmt.Print(`
+func printExamples(command string) {
+	fmt.Printf(`
 City Map Poster Generator
 =========================
 
 Usage:
-  gomaptoposter --city <city> --country <country> [options]
+  %[1]s --city <city> --country <country> [options]
 
 Examples:
-  gomaptoposter -c "New York" -C "USA" -t noir -d 12000
-  gomaptoposter -c "Venice" -C "Italy" -t blueprint -d 4000
-  gomaptoposter -c "Tokyo" -C "Japan" -t japanese_ink -d 15000
-  gomaptoposter -c "Paris" -C "France" -t pastel_dream -d 10000
-  gomaptoposter --gpx ride.gpx -t noir
-  gomaptoposter --gpx run.gpx --display-city "Morning Run" --route-color "#00E5FF"
-  gomaptoposter --list-themes
-  gomaptoposter theme add --create custom-theme.json
-  gomaptoposter theme export noir
-  gomaptoposter font list --search "Roboto"
-  gomaptoposter mark list --search arrow
-  gomaptoposter mark favorite add star-circle asterisk-8
+  %[1]s -c "New York" -C "USA" -t noir -d 12000
+  %[1]s -c "Venice" -C "Italy" -t blueprint -d 4000
+  %[1]s -c "Tokyo" -C "Japan" -t japanese_ink -d 15000
+  %[1]s -c "Paris" -C "France" -t pastel_dream -d 10000
+  %[1]s --gpx ride.gpx -t noir
+  %[1]s --gpx run.gpx --display-city "Morning Run" --route-color "#00E5FF"
+  %[1]s --list-themes
+  %[1]s generate -c "New York" -C "USA"
+  %[1]s theme list
+  %[1]s theme add --create custom-theme.json
+  %[1]s theme export noir
+  %[1]s font list --search "Roboto"
+  %[1]s mark list --search arrow
+  %[1]s mark favorite add star-circle asterisk-8
+  %[1]s settings show
+  %[1]s help theme
 
 Options:
   --city, -c            City name (required unless --gpx)
@@ -1396,7 +2128,7 @@ Options:
   --mark                Add a map mark (repeatable)
   --marks-file          CSV file of map marks
   --buffer              Margin in meters between the trace and the poster edge
-                        (default: 12% of the trace extent, min 150m)
+                        (default: 12%% of the trace extent, min 150m)
   --route-color         Hex color for the GPS trace (default: theme or #E63946)
   --route-width         GPS trace thickness: thin, medium, thick, xthick, or a
                         positive number (default: medium)
@@ -1425,9 +2157,14 @@ Options:
   --theme-location      Theme source: cli, settings, current, os, or default
 
 Actions:
-  theme add <file-or-directory> [--themes-dir DIR] [--overwrite] [--create]
+  generate [poster options]
+
+  theme list [--themes-dir DIR] [--config-file FILE|--config-dir DIR]
+  theme add <file-or-directory> [--themes-dir DIR] [--overwrite] [--create] [--keep-filename]
   theme export <name> [--output FILE] [--theme-location SOURCE]
+
   font list [--search TEXT]
+
   mark list [--search TEXT] [--name TEXT] [--description TEXT]
              [--argument TEXT] [--group TEXT] [--favorites|--recents]
              [--sort SORT] [--extended|--no-extended]
@@ -1435,16 +2172,25 @@ Actions:
   mark favorite add <symbol>... [--config-file FILE|--config-dir DIR] [--create]
   mark favorite remove <symbol>... [--config-file FILE|--config-dir DIR] [--create]
 
+  settings save [poster options]
+  settings show [--config-file FILE|--config-dir DIR]
+  settings export [--output FILE] [--overwrite]
+  settings delete <item>... [--config-file FILE|--config-dir DIR]
+
+  help [generate|theme|font|mark|settings]
+
+Notes:
   Favorite/recent mark lists enable extended columns automatically; use
   --no-extended to suppress them.
 
-Distance guide:
-  4000-6000m   Small/dense cities (Venice, Amsterdam old center)
-  8000-12000m  Medium cities, focused downtown (Paris, Barcelona)
-  15000-20000m Large metros, full city view (Tokyo, Mumbai)
+  Distance guide:
+    4000-6000m   Small/dense cities (Venice, Amsterdam old center)
+    8000-12000m  Medium cities, focused downtown (Paris, Barcelona)
+    15000-20000m Large metros, full city view (Tokyo, Mumbai)
 
-Generated posters are saved to the 'posters/' directory.
-`)
+  Generated posters are saved to the 'posters/' directory unless told otherwise.
+`, command)
+
 }
 
 func contains(list []string, s string) bool {

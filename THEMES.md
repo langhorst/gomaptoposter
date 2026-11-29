@@ -8,13 +8,19 @@ underscores are accepted (`[A-Za-z0-9_ -]+`). Theme lookup still uses the
 filename stem, so `--theme night_run` selects a theme named `Night Run`. JSON
 line (`//`) and block (`/* ... */`) comments are accepted.
 
+By default, the filename stem is derived from `name` by lowercasing it,
+replacing spaces with underscores, removing dashes and ampersands, and
+collapsing repeated underscores. Pass `--keep-filename` to `theme add` to keep
+the source filename stem unchanged instead; a warning is shown when it
+contains suspect characters.
+
 ## Fields
 
 The following fields are required and must contain `#RGB` or `#RRGGBB` colors:
 
 | Field | Usage |
 | --- | --- |
-| `name` | Human-readable name; its normalized form is the filename stem. |
+| `name` | Human-readable name; its sanitized normalized form is the default filename stem. |
 | `description` | Text shown by `--list-themes`. |
 | `bg` | Poster background. |
 | `text` | Main title and label color. |
