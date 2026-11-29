@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/paulmach/orb"
 
@@ -879,6 +880,7 @@ Options:
   theme add:
     --overwrite             Replace an existing theme and retain a backup
     --create                Create a missing destination directory
+    --keep-filename         Keep each source filename unchanged; warn on suspect characters
   theme export:
     --output FILE           Write JSON to a new file instead of stdout
     --theme-location SOURCE Restrict lookup to cli, settings, current, os, or default
@@ -1654,7 +1656,7 @@ func mustCatalogOrder(set map[string]bool) []string {
 
 type themeActionOptions struct {
 	dir, output, location, configFile, configDir, search string
-	overwrite, create                                    bool
+	overwrite, create, keepFilename                      bool
 	inputs                                               []string
 }
 
@@ -1672,6 +1674,10 @@ func parseThemeAction(args []string) (themeActionOptions, error) {
 		}
 		if a == "--create" {
 			o.create = true
+			continue
+		}
+		if a == "--keep-filename" {
+			o.keepFilename = true
 			continue
 		}
 		if i+1 >= len(args) {
@@ -1708,6 +1714,31 @@ func sourceFromString(s string) (theme.Source, error) {
 	return "", fmt.Errorf("invalid theme location %q (use cli, settings, current, os, or default)", s)
 }
 
+func themeSourceFilename(path string) (string, error) {
+	base := filepath.Base(path)
+	filename := strings.TrimSuffix(base, filepath.Ext(base))
+	if filename == "" {
+		return "", fmt.Errorf("source filename %q has an empty stem", base)
+	}
+	return filename, nil
+}
+
+func themeFilenameHasSuspectCharacters(filename string) bool {
+	return strings.IndexFunc(filename, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_' && r != '.'
+	}) >= 0
+}
+
+func themeNameFromBytes(data []byte) string {
+	var raw struct {
+		Name string `json:"name"`
+	}
+	if err := json.Unmarshal(data, &raw); err == nil && strings.TrimSpace(raw.Name) != "" {
+		return raw.Name
+	}
+	return "unknown"
+}
+
 func addThemes(args []string) error {
 	o, err := parseThemeAction(args)
 	if err != nil {
@@ -1716,16 +1747,48 @@ func addThemes(args []string) error {
 	if len(o.inputs) == 0 {
 		return fmt.Errorf("theme add requires one or more files or directories")
 	}
+	errorCount := 0
+	warningCount := 0
+	totalCount := 0
+	reportError := func(err error) {
+		fmt.Printf("Error: %v\n", err)
+		errorCount++
+	}
+	reportThemeError := func(path, name string, err error) {
+		if name == "" {
+			name = "unknown"
+		}
+		fmt.Printf("Error: theme %s (%s): %v\n", path, name, err)
+		errorCount++
+	}
+	reportThemeWarning := func(path, name, message string) {
+		if name == "" {
+			name = "unknown"
+		}
+		fmt.Printf("Warning: theme %s (%s): %s\n", path, name, message)
+		warningCount++
+	}
+	printSummary := func(ok, added, exists int) {
+		if errorCount > 0 {
+			fmt.Printf("Summary: ok=%d, warnings=%d, errors=%d, total=%d\n", ok, warningCount, errorCount, totalCount)
+			return
+		}
+		fmt.Printf("Summary: added=%d, exists=%d, warnings=%d, total=%d\n", added, exists, warningCount, totalCount)
+	}
 	var files []string
 	for _, input := range o.inputs {
 		info, err := os.Stat(input)
 		if err != nil {
-			return err
+			totalCount++
+			reportThemeError(input, "", fmt.Errorf("reading theme input: %w", err))
+			continue
 		}
 		if info.IsDir() {
 			entries, err := os.ReadDir(input)
 			if err != nil {
-				return err
+				totalCount++
+				reportThemeError(input, "", fmt.Errorf("reading theme directory: %w", err))
+				continue
 			}
 			for _, e := range entries {
 				if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".json") {
@@ -1738,51 +1801,82 @@ func addThemes(args []string) error {
 	}
 	type candidate struct {
 		name     string
+		source   string
 		filename string
 		data     []byte
+		result   string
 	}
 	candidates := make([]candidate, 0, len(files))
 	names, filenames := map[string]bool{}, map[string]bool{}
 	for _, file := range files {
+		totalCount++
 		data, err := os.ReadFile(file)
 		if err != nil {
-			return err
+			reportThemeError(file, "", fmt.Errorf("reading theme file: %w", err))
+			continue
 		}
 		th, filename, err := theme.ValidateBytes(data)
 		if err != nil {
-			return fmt.Errorf("invalid theme %s: %w", file, err)
+			reportThemeError(file, themeNameFromBytes(data), fmt.Errorf("invalid theme: %w", err))
+			continue
+		}
+		if o.keepFilename {
+			filename, err = themeSourceFilename(file)
+			if err != nil {
+				reportThemeError(file, th.Name, err)
+				continue
+			}
+			if themeFilenameHasSuspectCharacters(filename) {
+				reportThemeWarning(file, th.Name, "source filename contains suspect characters; keeping it unchanged")
+			}
 		}
 		if names[th.Name] {
-			return fmt.Errorf("multiple submitted files have theme name %q", th.Name)
+			reportThemeError(file, th.Name, fmt.Errorf("multiple submitted files have theme name %q", th.Name))
+			continue
 		}
 		if filenames[filename] {
-			return fmt.Errorf("multiple submitted files resolve to filename %q.json", filename)
+			reportThemeError(file, th.Name, fmt.Errorf("multiple submitted files resolve to filename %q.json", filename))
+			continue
 		}
 		names[th.Name], filenames[filename] = true, true
-		candidates = append(candidates, candidate{th.Name, filename, data})
+		candidates = append(candidates, candidate{name: th.Name, source: file, filename: filename, data: data, result: "added"})
+	}
+	if errorCount > 0 {
+		printSummary(len(candidates), 0, 0)
+		return fmt.Errorf("theme add found %d error(s)", errorCount)
 	}
 	dest := o.dir
 	if dest == "" {
 		dataDir, err := config.DataDir()
 		if err != nil {
-			return err
+			reportError(fmt.Errorf("locating theme directory: %w", err))
+			printSummary(len(candidates), 0, 0)
+			return fmt.Errorf("theme add found %d error(s)", errorCount)
 		}
 		dest = filepath.Join(dataDir, "themes")
 	}
 	if _, err := os.Stat(dest); os.IsNotExist(err) {
 		if o.dir != "" && !o.create {
-			return fmt.Errorf("theme directory %s does not exist (use --create)", dest)
+			reportThemeError(dest, "unknown", fmt.Errorf("theme directory does not exist (use --create)"))
+			printSummary(len(candidates), 0, 0)
+			return fmt.Errorf("theme add found %d error(s)", errorCount)
 		}
 		if err := os.MkdirAll(dest, 0o755); err != nil {
-			return err
+			reportThemeError(dest, "unknown", fmt.Errorf("creating theme directory: %w", err))
+			printSummary(len(candidates), 0, 0)
+			return fmt.Errorf("theme add found %d error(s)", errorCount)
 		}
 	} else if err != nil {
-		return err
+		reportThemeError(dest, "unknown", fmt.Errorf("checking theme directory: %w", err))
+		printSummary(len(candidates), 0, 0)
+		return fmt.Errorf("theme add found %d error(s)", errorCount)
 	}
 	// Check the complete destination identity set before changing any files.
 	entries, err := os.ReadDir(dest)
 	if err != nil {
-		return err
+		reportThemeError(dest, "unknown", fmt.Errorf("reading theme directory: %w", err))
+		printSummary(len(candidates), 0, 0)
+		return fmt.Errorf("theme add found %d error(s)", errorCount)
 	}
 	existingNames, existingFiles := map[string]string{}, map[string]string{}
 	for _, entry := range entries {
@@ -1795,56 +1889,96 @@ func addThemes(args []string) error {
 		}
 		data, err := os.ReadFile(filepath.Join(dest, entry.Name()))
 		if err != nil {
-			return err
+			reportThemeError(filepath.Join(dest, entry.Name()), "", fmt.Errorf("reading existing theme: %w", err))
+			continue
 		}
 		th, _, err := theme.ValidateBytes(data)
 		if err != nil {
-			return fmt.Errorf("invalid existing theme %s: %w", entry.Name(), err)
+			reportThemeError(filepath.Join(dest, entry.Name()), themeNameFromBytes(data), fmt.Errorf("invalid existing theme: %w", err))
+			continue
 		}
 		existingNames[th.Name] = stem
 		existingFiles[stem] = th.Name
 	}
 	for _, c := range candidates {
 		if stem, ok := existingNames[c.name]; ok && stem != c.filename {
-			return fmt.Errorf("theme name %q already exists in %s", c.name, stem+".json")
+			reportThemeError(c.source, c.name, fmt.Errorf("theme name %q already exists in %s", c.name, stem+".json"))
 		}
 		if other, ok := existingFiles[c.filename]; ok && other != c.name && !o.overwrite {
-			return fmt.Errorf("theme filename %q.json already belongs to theme %q (use --overwrite)", c.filename, other)
+			reportThemeError(c.source, c.name, fmt.Errorf("theme filename %q.json already belongs to theme %q (use --overwrite)", c.filename, other))
 		}
 	}
-	for _, c := range candidates {
+	type backupPlan struct {
+		target, backup, source, name string
+	}
+	backups := []backupPlan{}
+	for i := range candidates {
+		c := &candidates[i]
 		target := filepath.Join(dest, c.filename+".json")
 		old, err := os.ReadFile(target)
 		if os.IsNotExist(err) {
 			continue
 		}
 		if err != nil {
-			return err
+			reportThemeError(c.source, c.name, fmt.Errorf("reading destination theme: %w", err))
+			continue
 		}
 		if bytes.Equal(old, c.data) {
+			c.result = "exists"
 			continue
 		}
 		if !o.overwrite {
-			return fmt.Errorf("theme filename %q.json already exists (use --overwrite)", c.filename)
+			reportThemeError(c.source, c.name, fmt.Errorf("theme filename %q.json already exists (use --overwrite)", c.filename))
+			continue
 		}
 		stat, err := os.Stat(target)
 		if err != nil {
-			return err
+			reportThemeError(c.source, c.name, fmt.Errorf("stat destination theme: %w", err))
+			continue
 		}
 		stamp := stat.ModTime().Format("20060102_150405.000000000")
 		backup := filepath.Join(dest, c.filename+"."+stamp+".json")
 		if _, err := os.Stat(backup); err == nil {
-			return fmt.Errorf("backup filename collision for theme %q", c.filename)
+			reportThemeError(c.source, c.name, fmt.Errorf("backup filename collision for theme %q", c.filename))
+			continue
+		} else if !os.IsNotExist(err) {
+			reportThemeError(c.source, c.name, fmt.Errorf("checking backup filename: %w", err))
+			continue
 		}
-		if err := os.Rename(target, backup); err != nil {
-			return err
+		backups = append(backups, backupPlan{target: target, backup: backup, source: c.source, name: c.name})
+	}
+	if errorCount > 0 {
+		printSummary(len(candidates), 0, 0)
+		return fmt.Errorf("theme add found %d error(s)", errorCount)
+	}
+	for _, plan := range backups {
+		if err := os.Rename(plan.target, plan.backup); err != nil {
+			reportThemeError(plan.source, plan.name, fmt.Errorf("backing up existing theme: %w", err))
 		}
+	}
+	if errorCount > 0 {
+		printSummary(len(candidates), 0, 0)
+		return fmt.Errorf("theme add found %d error(s)", errorCount)
 	}
 	for _, c := range candidates {
 		if err := os.WriteFile(filepath.Join(dest, c.filename+".json"), c.data, 0o644); err != nil {
-			return err
+			reportThemeError(c.source, c.name, fmt.Errorf("writing theme: %w", err))
 		}
 	}
+	if errorCount > 0 {
+		printSummary(len(candidates), 0, 0)
+		return fmt.Errorf("theme add found %d error(s)", errorCount)
+	}
+	addedCount, existsCount := 0, 0
+	for _, c := range candidates {
+		fmt.Printf("%s: %s\n", c.name, c.result)
+		if c.result == "exists" {
+			existsCount++
+		} else {
+			addedCount++
+		}
+	}
+	printSummary(len(candidates), addedCount, existsCount)
 	return nil
 }
 
@@ -2026,7 +2160,7 @@ Actions:
   generate [poster options]
 
   theme list [--themes-dir DIR] [--config-file FILE|--config-dir DIR]
-  theme add <file-or-directory> [--themes-dir DIR] [--overwrite] [--create]
+  theme add <file-or-directory> [--themes-dir DIR] [--overwrite] [--create] [--keep-filename]
   theme export <name> [--output FILE] [--theme-location SOURCE]
 
   font list [--search TEXT]

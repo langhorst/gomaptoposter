@@ -57,10 +57,37 @@ func TestValidateBytesNormalizesDisplayNameToFilename(t *testing.T) {
 	}
 }
 
-func TestValidateBytesRejectsFilenameThatDoesNotMatchNormalizedName(t *testing.T) {
+func TestValidateBytesSanitizesDashesAndAmpersandsInName(t *testing.T) {
+	b := []byte(`{"name":"Water - Deep & Blue","description":"dark","bg":"#000000","text":"#ffffff","gradient_color":"#000000","water":"#000000","parks":"#000000","road_motorway":"#000000","road_primary":"#000000","road_secondary":"#000000","road_tertiary":"#000000","road_residential":"#000000","road_default":"#000000"}`)
+	_, filename, err := ValidateBytes(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filename != "water_deep_blue" {
+		t.Fatalf("filename = %q, want %q", filename, "water_deep_blue")
+	}
+}
+
+func TestParseThemeAcceptsPreservedFilename(t *testing.T) {
+	b := []byte(`{"name":"Water - Deep Blue","description":"dark","bg":"#000000","text":"#ffffff","gradient_color":"#000000","water":"#000000","parks":"#000000","road_motorway":"#000000","road_primary":"#000000","road_secondary":"#000000","road_tertiary":"#000000","road_residential":"#000000","road_default":"#000000"}`)
+	if _, err := parseTheme(b, "water_-_deep_blue", true); err != nil {
+		t.Fatalf("preserved filename should be accepted: %v", err)
+	}
+}
+
+func TestSanitizeFilename(t *testing.T) {
+	if got := SanitizeFilename("water_-_deep_blue"); got != "water_deep_blue" {
+		t.Fatalf("SanitizeFilename() = %q, want %q", got, "water_deep_blue")
+	}
+	if got := SanitizeFilename("red&blue--_.json"); got != "redblue_.json" {
+		t.Fatalf("SanitizeFilename() = %q, want %q", got, "redblue_.json")
+	}
+}
+
+func TestParseThemeAllowsArbitraryPreservedFilename(t *testing.T) {
 	b := []byte(`{"name":"Night Run","description":"x","bg":"#000","text":"#fff","gradient_color":"#000","water":"#000","parks":"#000","road_motorway":"#000","road_primary":"#000","road_secondary":"#000","road_tertiary":"#000","road_residential":"#000","road_default":"#000"}`)
-	if _, err := parseTheme(b, "night-run", true); err == nil {
-		t.Fatal("expected filename mismatch")
+	if _, err := parseTheme(b, "source-name-with-&-dashes", true); err != nil {
+		t.Fatalf("preserved filename should be accepted: %v", err)
 	}
 }
 

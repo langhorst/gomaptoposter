@@ -38,13 +38,23 @@ type Resolver struct {
 	CLI, Settings, Current, OS string
 }
 
-// FilenameForName converts a display name into the filename stem used for
-// lookup and storage. Theme lookup continues to use this stem directly.
+// FilenameForName converts a display name into the sanitized filename stem
+// used for lookup and storage.
 func FilenameForName(name string) string {
-	return strings.ReplaceAll(strings.ToLower(name), " ", "_")
+	return SanitizeFilename(strings.ReplaceAll(strings.ToLower(name), " ", "_"))
 }
 
-var themeNameRE = regexp.MustCompile(`^[A-Za-z0-9_ -]+$`)
+// SanitizeFilename removes dashes and ampersands and collapses repeated
+// underscores introduced by their removal.
+func SanitizeFilename(filename string) string {
+	filename = strings.NewReplacer("-", "", "&", "").Replace(filename)
+	for strings.Contains(filename, "__") {
+		filename = strings.ReplaceAll(filename, "__", "_")
+	}
+	return filename
+}
+
+var themeNameRE = regexp.MustCompile(`^[A-Za-z0-9_ &-]+$`)
 
 func (r Resolver) dirs() []struct {
 	source Source
@@ -208,7 +218,7 @@ func ValidateBytes(data []byte) (Theme, string, error) {
 		return Theme{}, "", fmt.Errorf("name is required")
 	}
 	if !themeNameRE.MatchString(raw.Name) {
-		return Theme{}, "", fmt.Errorf("name may contain letters, numbers, spaces, dashes, and underscores")
+		return Theme{}, "", fmt.Errorf("name may contain letters, numbers, spaces, dashes, ampersands, and underscores: %s", raw.Name)
 	}
 	filename := FilenameForName(raw.Name)
 	t, err := parseTheme(clean, filename, true)
@@ -234,8 +244,8 @@ func parseTheme(data []byte, filename string, custom bool) (Theme, error) {
 				return Theme{}, fmt.Errorf("%s is required", field)
 			}
 		}
-		if strings.TrimSpace(t.Name) == "" || !themeNameRE.MatchString(t.Name) || FilenameForName(t.Name) != filename {
-			return Theme{}, fmt.Errorf("name %q must normalize to filename %q", t.Name, filename)
+		if strings.TrimSpace(t.Name) == "" || !themeNameRE.MatchString(t.Name) {
+			return Theme{}, fmt.Errorf("invalid theme name %q", t.Name)
 		}
 		if err := validateTheme(t); err != nil {
 			return Theme{}, err

@@ -172,7 +172,7 @@ Available action arguments are:
 ```text
 generate [poster options]
 theme list [--themes-dir DIR] [--config-file FILE|--config-dir DIR]
-theme add <file-or-directory> [--themes-dir DIR] [--overwrite] [--create]
+theme add <file-or-directory> [--themes-dir DIR] [--overwrite] [--create] [--keep-filename]
 theme export <name> [--output FILE] [--theme-location SOURCE]
 font list [--search TEXT]
 mark list [--search TEXT] [--name TEXT] [--description TEXT]
