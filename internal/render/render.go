@@ -114,9 +114,9 @@ func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon, rivers []orb
 		return (mx - cropX.Min) * sx, (my - cropY.Min) * sy
 	}
 
-	// Layer 0.5 / 0.8: water then parks (filled polygons).
-	fillPolys(ctx, water, theme.ParseHex(p.Theme.Water), toCanvas)
+	// Layer 0.5 / 0.8: parks then water (filled polygons).
 	fillPolys(ctx, parks, theme.ParseHex(p.Theme.Parks), toCanvas)
+	fillPolys(ctx, water, theme.ParseHex(p.Theme.Water), toCanvas)
 	drawRivers(ctx, rivers, theme.ParseHex(p.Theme.Water), toCanvas)
 
 	// Layer 2: roads, grouped by highway bucket and stroked least->most important.
