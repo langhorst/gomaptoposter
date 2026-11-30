@@ -184,12 +184,14 @@ func FetchWater(center geo.Point, distMeters float64) ([]orb.Polygon, error) {
 	bbox := bboxStr(geo.BBoxDegrees(center, distMeters))
 	query := fmt.Sprintf(
 		"[out:json][timeout:120];("+
-			"way[\"natural\"~\"^(water|bay|strait)$\"](%[1]s);"+
-			"relation[\"natural\"~\"^(water|bay|strait)$\"](%[1]s);"+
+			"way[\"natural\"~\"^(water|bay|strait|sea|ocean)$\"](%[1]s);"+
+			"relation[\"natural\"~\"^(water|bay|strait|sea|ocean)$\"](%[1]s);"+
 			"way[\"waterway\"=\"riverbank\"](%[1]s);"+
 			"relation[\"waterway\"=\"riverbank\"](%[1]s);"+
+			"way[\"place\"~\"^(sea|ocean|bay)$\"](%[1]s);"+
+			"relation[\"place\"~\"^(sea|ocean|bay)$\"](%[1]s);"+
 			");out geom;", bbox)
-	resp, err := fetch(cacheKey("water", center, distMeters), query)
+	resp, err := fetch(cacheKey("water-v2", center, distMeters), query)
 	if err != nil {
 		return nil, err
 	}
