@@ -204,6 +204,18 @@ func run(opts options, themesToGen []string) error {
 		fmt.Printf("⚠ water fetch failed: %v\n", err)
 		water = nil
 	}
+	fmt.Println("Downloading coastline data...")
+	coastlines, err := osm.FetchCoastline(center, fetchDist)
+	if err != nil {
+		fmt.Printf("⚠ coastline fetch failed: %v\n", err)
+		coastlines = nil
+	}
+	coastalWater := osm.CoastalWater(center, halfX, halfY, coastlines)
+	if len(coastalWater) > 0 {
+		// Coastline-derived regions provide the broad sea background; explicit
+		// water polygons are appended so they render above it.
+		water = append(coastalWater, water...)
+	}
 	fmt.Println("Downloading parks/green spaces...")
 	parks, err := osm.FetchParks(center, fetchDist)
 	if err != nil {

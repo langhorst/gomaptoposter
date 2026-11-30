@@ -179,15 +179,16 @@ func FetchRoads(center geo.Point, distMeters float64) ([]Road, error) {
 	return roads, nil
 }
 
-// FetchWater returns water polygons (natural water/bay/strait, riverbank).
+// FetchWater returns explicitly mapped water polygons (natural water/bay/strait,
+// sea/ocean, and riverbank).
 func FetchWater(center geo.Point, distMeters float64) ([]orb.Polygon, error) {
 	bbox := bboxStr(geo.BBoxDegrees(center, distMeters))
 	query := fmt.Sprintf(
 		"[out:json][timeout:120];("+
-			"way[\"natural\"~\"^(water|bay|strait|sea|ocean)$\"](%[1]s);"+
-			"relation[\"natural\"~\"^(water|bay|strait|sea|ocean)$\"](%[1]s);"+
-			"way[\"waterway\"=\"riverbank\"](%[1]s);"+
-			"relation[\"waterway\"=\"riverbank\"](%[1]s);"+
+			"way[\"natural\"~\"^(water|bay|strait|sea|ocean|harbour)$\"](%[1]s);"+
+			"relation[\"natural\"~\"^(water|bay|strait|sea|ocean|harbour)$\"](%[1]s);"+
+			"way[\"waterway\"~\"^(riverbank|canal)$\"](%[1]s);"+
+			"relation[\"waterway\"~\"^(riverbank|canal)$\"](%[1]s);"+
 			"way[\"place\"~\"^(sea|ocean|bay)$\"](%[1]s);"+
 			"relation[\"place\"~\"^(sea|ocean|bay)$\"](%[1]s);"+
 			");out geom;", bbox)
@@ -196,6 +197,40 @@ func FetchWater(center geo.Point, distMeters float64) ([]orb.Polygon, error) {
 		return nil, err
 	}
 	return polygonsFrom(resp), nil
+}
+
+// FetchCoastline returns coastline ways within distMeters of center. Coastline
+// ways are converted into viewport water polygons separately because they are
+// open boundary lines rather than water polygons themselves.
+func FetchCoastline(center geo.Point, distMeters float64) ([]orb.LineString, error) {
+	bbox := bboxStr(geo.BBoxDegrees(center, distMeters))
+	query := coastlineQuery(bbox)
+	key := cacheKey("coastline-v1", center, distMeters)
+	// Reuse coastline caches produced by the Python implementation and the
+	// initial Go coastline experiment. New live responses use the versioned key.
+	if _, ok := cache.Get(key); !ok {
+		legacyKey := cacheKey("coastline", center, distMeters)
+		if _, legacyOK := cache.Get(legacyKey); legacyOK {
+			key = legacyKey
+		}
+	}
+	resp, err := fetch(key, query)
+	if err != nil {
+		return nil, err
+	}
+
+	lines := make([]orb.LineString, 0, len(resp.Elements))
+	for _, e := range resp.Elements {
+		if e.Type != "way" || len(e.Geometry) < 2 {
+			continue
+		}
+		lines = append(lines, toLineString(e.Geometry))
+	}
+	return lines, nil
+}
+
+func coastlineQuery(bbox string) string {
+	return fmt.Sprintf("[out:json][timeout:120];way[\"natural\"=\"coastline\"](%s);out geom;", bbox)
 }
 
 // FetchParks returns park/green-space polygons (leisure park, landuse grass).
