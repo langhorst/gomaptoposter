@@ -88,3 +88,13 @@ func TestClosedWayPolygon(t *testing.T) {
 		t.Fatalf("expected one single-ring polygon, got %+v", polys)
 	}
 }
+
+func TestOpenWayIsExcludedFromPolygons(t *testing.T) {
+	var resp overpassResponse
+	if err := json.Unmarshal([]byte(`{"elements":[{"type":"way","geometry":[{"lat":0,"lon":0},{"lat":0,"lon":1},{"lat":1,"lon":1}]}]}`), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if polys := polygonsFrom(&resp); len(polys) != 0 {
+		t.Fatalf("open way produced polygons: %+v", polys)
+	}
+}
