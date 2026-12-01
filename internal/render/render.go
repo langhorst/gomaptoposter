@@ -214,8 +214,11 @@ func fillPolys(ctx *canvas.Context, polys []orb.Polygon, col color.RGBA, toCanva
 	if len(polys) == 0 {
 		return
 	}
-	path := &canvas.Path{}
+	ctx.SetFillColor(col)
+	ctx.SetFillRule(canvas.EvenOdd) // outer + holes within each polygon
 	for _, poly := range polys {
+		path := &canvas.Path{}
+		rings := 0
 		for _, ring := range poly {
 			if len(ring) < 3 {
 				continue
@@ -229,11 +232,15 @@ func fillPolys(ctx *canvas.Context, polys []orb.Polygon, col color.RGBA, toCanva
 				}
 			}
 			path.Close()
+			rings++
+		}
+		if rings > 0 {
+			// Draw each feature separately so overlapping polygons remain filled.
+			// Combining all features into one EvenOdd path would turn overlaps
+			// into holes, unlike Python's per-feature polygon plotting.
+			ctx.DrawPath(0, 0, path)
 		}
 	}
-	ctx.SetFillColor(col)
-	ctx.SetFillRule(canvas.EvenOdd) // outer + holes
-	ctx.DrawPath(0, 0, path)
 	ctx.SetFillRule(canvas.NonZero)
 }
 

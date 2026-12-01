@@ -51,6 +51,7 @@ type options struct {
 	buffer        float64
 	routeColor    string
 	routeWidth    string
+	noCoastline   bool
 	outputDir     string
 	configFile    string
 	configDir     string
@@ -357,6 +358,20 @@ func run(opts options, themesToGen []theme.Ref, settingsPath string, createRecen
 		fmt.Printf("⚠ water fetch failed: %v\n", err)
 		water = nil
 	}
+	if !opts.noCoastline {
+		fmt.Println("Downloading coastline data...")
+		coastlines, err := osm.FetchCoastline(center, fetchDist)
+		if err != nil {
+			fmt.Printf("⚠ coastline fetch failed: %v\n", err)
+			coastlines = nil
+		}
+		coastalWater := osm.CoastalWater(center, halfX, halfY, coastlines)
+		if len(coastalWater) > 0 {
+			// Coastline-derived regions provide the broad sea background; explicit
+			// water polygons are appended so they render above it.
+			water = append(coastalWater, water...)
+		}
+	}
 	fmt.Println("Downloading rivers...")
 	rivers, err := osm.FetchRivers(center, fetchDist)
 	if err != nil {
@@ -516,6 +531,7 @@ func parseArgsMeta(args []string) (options, map[string]bool, error) {
 	boolFlags := map[string]*bool{
 		"--all-themes": &opts.allThemes, "--All-themes": &opts.allThemes,
 		"--list-themes":   &opts.listThemes,
+		"--no-coastline":  &opts.noCoastline,
 		"--create":        &opts.createPaths,
 		"--save-settings": &opts.saveSettings,
 		"--no-recents":    &opts.noRecents,
