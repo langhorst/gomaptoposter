@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -26,19 +27,26 @@ type nominatimResult struct {
 	DisplayName string  `json:"display_name"`
 	Class       string  `json:"class"`
 	Type        string  `json:"type"`
+	AddressType string  `json:"addresstype"`
 	Importance  float64 `json:"importance"`
 }
 
 // populatedPlace reports whether a result is a city/town/village node rather
 // than an administrative boundary centroid, which gives a far better-centered
 // poster (e.g. Venice's islands vs. the municipality centroid).
+// look at AddressType as well since sometimes county and city have same name and want city
 func (r nominatimResult) populatedPlace() bool {
-	if r.Class != "place" {
+	if r.Class != "place" && !(r.Class == "boundary" && r.Type == "administrative") {
 		return false
 	}
 	switch r.Type {
 	case "city", "town", "village", "municipality", "borough", "suburb", "hamlet":
 		return true
+	case "administrative":
+		addrTypes := []string{"city", "town", "village", "municipality", "borough", "suburb", "hamlet"}
+		if slices.Contains(addrTypes, r.AddressType) {
+			return true
+		}
 	}
 	return false
 }
@@ -94,6 +102,7 @@ func GetCoordinates(city, country string) (geo.Point, error) {
 	}
 
 	var results []nominatimResult
+
 	if err := json.NewDecoder(resp.Body).Decode(&results); err != nil {
 		return geo.Point{}, fmt.Errorf("decoding geocode response: %w", err)
 	}
