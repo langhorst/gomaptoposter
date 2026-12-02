@@ -343,7 +343,7 @@ func drawRails(ctx *canvas.Context, rails []osm.Rail, th theme.Theme, toCanvas f
 			b = &bucket{
 				path:  &canvas.Path{},
 				color: theme.ParseHex(th.ColorForRail(r.Railway)),
-				width: th.WidthForRail(r.Railway) * mmPerPt * railWidthScale,
+				width: railStrokeWidth(th, r.Railway),
 			}
 			buckets[name] = b
 		}
@@ -370,6 +370,10 @@ func drawRails(ctx *canvas.Context, rails []osm.Rail, th theme.Theme, toCanvas f
 		ctx.DrawPath(0, 0, b.path)
 	}
 	ctx.SetStroke(nil)
+}
+
+func railStrokeWidth(th theme.Theme, railway string) float64 {
+	return th.WidthForRail(railway) * mmPerPt * railWidthScale
 }
 
 // gradientFade draws a bg-colored alpha fade over the bottom or top quarter of

@@ -9,11 +9,53 @@ import (
 	"testing"
 	"time"
 
+	"github.com/paulmach/orb"
+
 	"gomaptoposter/internal/config"
 	"gomaptoposter/internal/geo"
 	"gomaptoposter/internal/mark"
+	"gomaptoposter/internal/osm"
 	"gomaptoposter/internal/theme"
 )
+
+type recordingMapFetcher struct {
+	calls  map[string]int
+	errors map[string]error
+	roads  []osm.Road
+	water  []orb.Polygon
+	coast  []orb.LineString
+	rivers []orb.LineString
+	parks  []orb.Polygon
+	rails  []osm.Rail
+}
+
+func newRecordingMapFetcher() *recordingMapFetcher {
+	return &recordingMapFetcher{calls: map[string]int{}, errors: map[string]error{}}
+}
+
+func (f *recordingMapFetcher) call(name string) error {
+	f.calls[name]++
+	return f.errors[name]
+}
+
+func (f *recordingMapFetcher) FetchRoads(geo.Point, float64) ([]osm.Road, error) {
+	return f.roads, f.call("roads")
+}
+func (f *recordingMapFetcher) FetchWater(geo.Point, float64) ([]orb.Polygon, error) {
+	return f.water, f.call("water")
+}
+func (f *recordingMapFetcher) FetchCoastline(geo.Point, float64) ([]orb.LineString, error) {
+	return f.coast, f.call("coastline")
+}
+func (f *recordingMapFetcher) FetchRivers(geo.Point, float64) ([]orb.LineString, error) {
+	return f.rivers, f.call("rivers")
+}
+func (f *recordingMapFetcher) FetchParks(geo.Point, float64) ([]orb.Polygon, error) {
+	return f.parks, f.call("parks")
+}
+func (f *recordingMapFetcher) FetchRails(geo.Point, float64) ([]osm.Rail, error) {
+	return f.rails, f.call("rails")
+}
 
 func TestParseLatLon(t *testing.T) {
 	cases := []struct {
@@ -61,6 +103,72 @@ func TestParseArgsShortFlags(t *testing.T) {
 	}
 	if opts.format != "svg" {
 		t.Errorf("format wrong: %+v", opts)
+	}
+}
+
+func TestFetchMapDataFeatureFlags(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		noCoastline   bool
+		noRails       bool
+		wantCoastline int
+		wantRails     int
+	}{
+		{name: "all layers", wantCoastline: 1, wantRails: 1},
+		{name: "no coastline", noCoastline: true, wantCoastline: 0, wantRails: 1},
+		{name: "no rails", noRails: true, wantCoastline: 1, wantRails: 0},
+		{name: "no optional layers", noCoastline: true, noRails: true, wantCoastline: 0, wantRails: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fetcher := newRecordingMapFetcher()
+			fetcher.roads = []osm.Road{{Highway: "residential", Line: orb.LineString{{0, 0}, {1, 1}}}}
+			_, err := fetchMapData(options{noCoastline: tc.noCoastline, noRails: tc.noRails}, geo.Point{}, 1000, 1000, 1000, fetcher)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if fetcher.calls["roads"] != 1 || fetcher.calls["water"] != 1 || fetcher.calls["rivers"] != 1 || fetcher.calls["parks"] != 1 {
+				t.Fatalf("required/optional calls = %#v", fetcher.calls)
+			}
+			if fetcher.calls["coastline"] != tc.wantCoastline {
+				t.Fatalf("coastline calls = %d, want %d", fetcher.calls["coastline"], tc.wantCoastline)
+			}
+			if fetcher.calls["rails"] != tc.wantRails {
+				t.Fatalf("rail calls = %d, want %d", fetcher.calls["rails"], tc.wantRails)
+			}
+		})
+	}
+}
+
+func TestFetchMapDataRoadErrorsAreFatalOptionalErrorsAreIgnored(t *testing.T) {
+	optional := newRecordingMapFetcher()
+	optional.roads = []osm.Road{{Highway: "residential", Line: orb.LineString{{0, 0}, {1, 1}}}}
+	optional.errors["water"] = io.ErrUnexpectedEOF
+	optional.errors["coastline"] = io.ErrUnexpectedEOF
+	optional.errors["rivers"] = io.ErrUnexpectedEOF
+	optional.errors["parks"] = io.ErrUnexpectedEOF
+	optional.errors["rails"] = io.ErrUnexpectedEOF
+	if _, err := fetchMapData(options{}, geo.Point{}, 1000, 1000, 1000, optional); err != nil {
+		t.Fatalf("optional layer error was fatal: %v", err)
+	}
+
+	required := newRecordingMapFetcher()
+	required.errors["roads"] = io.ErrUnexpectedEOF
+	if _, err := fetchMapData(options{}, geo.Point{}, 1000, 1000, 1000, required); err == nil {
+		t.Fatal("road error was not fatal")
+	}
+}
+
+func TestFetchMapDataPrependsCoastlineWater(t *testing.T) {
+	fetcher := newRecordingMapFetcher()
+	fetcher.roads = []osm.Road{{Highway: "residential", Line: orb.LineString{{0, 0}, {1, 1}}}}
+	fetcher.water = []orb.Polygon{{orb.Ring{{0, 0}, {0.1, 0}, {0.1, 0.1}, {0, 0.1}, {0, 0}}}}
+	fetcher.coast = []orb.LineString{{{-2, 0}, {2, 0}}}
+	data, err := fetchMapData(options{}, geo.Point{}, 1000, 100000, 100000, fetcher)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data.water) < 2 {
+		t.Fatalf("water layers = %d, want coastline and explicit water", len(data.water))
 	}
 }
 
@@ -129,12 +237,34 @@ func TestParseArgsInvalidFormat(t *testing.T) {
 }
 
 func TestParseArgsFeatureFlags(t *testing.T) {
-	opts, err := parseArgs([]string{"--output-dir", "out", "--config-dir", "cfg", "--themes-dir", "themes", "--theme-location", "cli", "--save-settings", "--create"})
+	opts, err := parseArgs([]string{"--output-dir", "out", "--cache-dir", "cache", "--mirror", "europe", "--config-dir", "cfg", "--themes-dir", "themes", "--theme-location", "cli", "--save-settings", "--create", "--no-coastline", "--no-rails"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if opts.outputDir != "out" || opts.configDir != "cfg" || opts.themesDir != "themes" || opts.themeLocation != "cli" || !opts.saveSettings || !opts.createPaths {
+	if opts.outputDir != "out" || opts.cacheDir != "cache" || opts.mirror != "europe" || opts.configDir != "cfg" || opts.themesDir != "themes" || opts.themeLocation != "cli" || !opts.saveSettings || !opts.createPaths || !opts.noCoastline || !opts.noRails {
 		t.Fatalf("unexpected feature options: %#v", opts)
+	}
+}
+
+func TestValidateCacheDir(t *testing.T) {
+	existing := t.TempDir()
+	if got, err := validateCacheDir(existing, false); err != nil || got != existing {
+		t.Fatalf("existing cache dir = %q, %v", got, err)
+	}
+	missing := filepath.Join(t.TempDir(), "cache")
+	if _, err := validateCacheDir(missing, false); err == nil {
+		t.Fatal("missing cache directory accepted without create")
+	}
+	got, err := validateCacheDir(missing, true)
+	if err != nil || got != missing {
+		t.Fatalf("created cache dir = %q, %v", got, err)
+	}
+	file := filepath.Join(t.TempDir(), "cache-file")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := validateCacheDir(file, false); err == nil {
+		t.Fatal("cache file accepted as directory")
 	}
 }
 
@@ -143,6 +273,7 @@ func TestSettingsActions(t *testing.T) {
 	if err := saveSettingsAction([]string{
 		"--config-file", path, "--create", "--city", "Paris", "--country", "France",
 		"--distance", "12000", "--all-themes", "--font-family", "Noto Sans",
+		"--cache-dir", filepath.Join(t.TempDir(), "cache"), "--mirror", "europe",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +282,7 @@ func TestSettingsActions(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("saved settings = %#v, found=%v, err=%v", settings, found, err)
 	}
-	if settings.City != "Paris" || settings.Distance != 12000 || !settings.AllThemes {
+	if settings.City != "Paris" || settings.Distance != 12000 || !settings.AllThemes || settings.Mirror != "europe" {
 		t.Fatalf("unexpected saved settings: %#v", settings)
 	}
 
@@ -164,7 +295,7 @@ func TestSettingsActions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, expected := range []string{"Saved settings:", "distance", "12000", "custom-poster", "--all-themes"} {
+	for _, expected := range []string{"Saved settings:", "distance", "12000", "custom-poster", "--all-themes", "--cache-dir", "--mirror", "europe"} {
 		if !strings.Contains(output, expected) {
 			t.Errorf("show output missing %q: %s", expected, output)
 		}
@@ -181,14 +312,14 @@ func TestSettingsActions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := deleteSettingsAction([]string{"distance", "all-themes", "--config-file", path}); err != nil {
+	if err := deleteSettingsAction([]string{"distance", "all-themes", "cache-dir", "mirror", "--config-file", path}); err != nil {
 		t.Fatal(err)
 	}
 	settings, _, err = config.Load(path, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if settings.Distance != 0 || settings.AllThemes {
+	if settings.Distance != 0 || settings.AllThemes || settings.CacheDir != "" || settings.Mirror != "" {
 		t.Fatalf("deleted settings retained values: %#v", settings)
 	}
 }

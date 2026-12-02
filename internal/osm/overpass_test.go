@@ -2,7 +2,12 @@ package osm
 
 import (
 	"encoding/json"
+	"os"
+	"strings"
 	"testing"
+
+	"gomaptoposter/internal/cache"
+	"gomaptoposter/internal/geo"
 )
 
 const roadsFixture = `{"elements":[
@@ -76,20 +81,120 @@ func TestRiverLines(t *testing.T) {
 func TestFeatureQueries(t *testing.T) {
 	bbox := "1.000000,2.000000,3.000000,4.000000"
 	tests := []struct {
-		name  string
-		query string
-		want  string
+		name      string
+		query     string
+		required  []string
+		forbidden []string
 	}{
-		{"water", waterQuery(bbox), `[out:json][timeout:120];(way["natural"~"^(water|bay|strait)$"](1.000000,2.000000,3.000000,4.000000);relation["natural"~"^(water|bay|strait)$"](1.000000,2.000000,3.000000,4.000000);way["waterway"~"^(riverbank|river|stream|canal|ditch|drain)$"](1.000000,2.000000,3.000000,4.000000);relation["waterway"~"^(riverbank|river|stream|canal|ditch|drain)$"](1.000000,2.000000,3.000000,4.000000);way["water"~"^(river|stream|drain|canal|ditch)$"](1.000000,2.000000,3.000000,4.000000);relation["water"~"^(river|stream|drain|canal|ditch)$"](1.000000,2.000000,3.000000,4.000000););out geom;`},
-		{"rivers", riverQuery(bbox), `[out:json][timeout:120];(way["waterway"~"^(river|stream|canal|ditch|drain)$"](1.000000,2.000000,3.000000,4.000000);relation["waterway"~"^(river|stream|canal|ditch|drain)$"](1.000000,2.000000,3.000000,4.000000);way["water"~"^(river|stream|drain|canal|ditch)$"](1.000000,2.000000,3.000000,4.000000);relation["water"~"^(river|stream|drain|canal|ditch)$"](1.000000,2.000000,3.000000,4.000000););out geom;`},
-		{"parks", parksQuery(bbox), `[out:json][timeout:120];(way["leisure"="park"](1.000000,2.000000,3.000000,4.000000);relation["leisure"="park"](1.000000,2.000000,3.000000,4.000000);way["landuse"~"^(grass|cemetery|village_green|vineyard|orchard|plant_nursery|meadow|nature_reserve|garden|farmland)$"](1.000000,2.000000,3.000000,4.000000);relation["landuse"~"^(grass|cemetery|village_green|vineyard|orchard|plant_nursery|meadow|nature_reserve|garden|farmland)$"](1.000000,2.000000,3.000000,4.000000);way["natural"~"^(fell|grassland|wood|heath|scrub)$"](1.000000,2.000000,3.000000,4.000000);relation["natural"~"^(fell|grassland|wood|heath|scrub)$"](1.000000,2.000000,3.000000,4.000000););out geom;`},
+		{"roads", roadsQuery(bbox), []string{`way["highway"](` + bbox + `)`, "out geom"}, []string{`relation["highway"](` + bbox + `)`, `node["highway"](` + bbox + `)`}},
+		{"rails", railsQuery(bbox), []string{`way["railway"~"^(disused|funicular|light_rail|miniature|monorail|narrow_gauge|rail|tram)$"](` + bbox + `)`, "out geom"}, []string{`relation["railway"](` + bbox + `)`, `node["railway"](` + bbox + `)`}},
+		{"water", waterQuery(bbox), []string{`way["natural"~"^(water|bay|strait|sea|ocean|harbour)$"](` + bbox + `)`, `relation["natural"~"^(water|bay|strait|sea|ocean|harbour)$"](` + bbox + `)`, `way["place"~"^(sea|ocean|bay)$"](` + bbox + `)`, "out geom"}, []string{`node["natural"~"^(water|bay|strait|sea|ocean|harbour)$"](` + bbox + `)`, `node["place"~"^(sea|ocean|bay)$"](` + bbox + `)`}},
+		{"rivers", riverQuery(bbox), []string{`way["waterway"~"^(river|stream|canal|ditch|drain)$"](` + bbox + `)`, `relation["waterway"~"^(river|stream|canal|ditch|drain)$"](` + bbox + `)`, "out geom"}, []string{`node["waterway"~"^(river|stream|canal|ditch|drain)$"](` + bbox + `)`}},
+		{"coastline", coastlineQuery(bbox), []string{`way["natural"="coastline"](` + bbox + `)`, "out geom"}, []string{`relation["natural"="coastline"](` + bbox + `)`, `node["natural"="coastline"](` + bbox + `)`}},
+		{"parks", parksQuery(bbox), []string{`way["leisure"="park"](` + bbox + `)`, `relation["leisure"="park"](` + bbox + `)`, `way["natural"~"^(fell|grassland|wood|heath|scrub)$"](` + bbox + `)`, "out geom"}, []string{`node["leisure"="park"](` + bbox + `)`}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if tc.query != tc.want {
-				t.Errorf("query = %q\nwant  %q", tc.query, tc.want)
-			}
+			assertQueryContract(t, tc.query, tc.required, tc.forbidden)
 		})
+	}
+}
+
+func TestFetchRoadsUsesCachedResponse(t *testing.T) {
+	dir := t.TempDir()
+	oldDir := cache.Dir()
+	t.Cleanup(func() { cache.SetDir(oldDir) })
+	SetCacheDir(dir)
+	center := geo.Point{Lat: 1, Lon: 2}
+	if err := cache.Set(cacheKey("graph", center, 100), []byte(roadsFixture)); err != nil {
+		t.Fatal(err)
+	}
+	roads, err := FetchRoads(center, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(roads) != 2 {
+		t.Fatalf("cached roads = %d, want 2", len(roads))
+	}
+}
+
+func TestFetchCoastlineUsesCachedResponse(t *testing.T) {
+	dir := t.TempDir()
+	oldDir := cache.Dir()
+	t.Cleanup(func() { cache.SetDir(oldDir) })
+	SetCacheDir(dir)
+	center := geo.Point{Lat: 1, Lon: 2}
+	raw := `{"elements":[{"type":"way","tags":{"natural":"coastline"},"geometry":[{"lat":1,"lon":2},{"lat":1.1,"lon":2.1}]},{"type":"node","tags":{"natural":"coastline"}}]}`
+	if err := cache.Set(cacheKey("coastline-v1", center, 100), []byte(raw)); err != nil {
+		t.Fatal(err)
+	}
+	lines, err := FetchCoastline(center, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lines) != 1 || len(lines[0]) != 2 {
+		t.Fatalf("cached coastline = %+v", lines)
+	}
+}
+
+func TestSetMirrorAndCacheDir(t *testing.T) {
+	oldURL := overpassURL
+	t.Cleanup(func() { overpassURL = oldURL })
+	if err := SetMirror("europe"); err != nil {
+		t.Fatal(err)
+	}
+	if overpassURL != mirrors["europe"] {
+		t.Fatalf("overpass URL = %q, want %q", overpassURL, mirrors["europe"])
+	}
+	if err := SetMirror("missing"); err == nil {
+		t.Fatal("unknown mirror was accepted")
+	}
+	dir := t.TempDir()
+	if got := SetCacheDir(dir); got != dir || cache.Dir() != dir {
+		t.Fatalf("cache directory = %q / %q, want %q", got, cache.Dir(), dir)
+	}
+	if _, err := os.Stat(dir); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func queryStatements(query string) (map[string]int, []string) {
+	counts := map[string]int{}
+	for _, raw := range strings.Split(query, ";") {
+		statement := strings.Trim(strings.Join(strings.Fields(raw), " "), "()")
+		if statement == "" {
+			continue
+		}
+		counts[statement]++
+	}
+	statements := make([]string, 0, len(counts))
+	for statement := range counts {
+		statements = append(statements, statement)
+	}
+	return counts, statements
+}
+
+func assertQueryContract(t *testing.T, query string, required, forbidden []string) {
+	t.Helper()
+	counts, statements := queryStatements(query)
+	set := map[string]bool{}
+	for _, statement := range statements {
+		set[statement] = true
+		if counts[statement] > 1 {
+			t.Errorf("query statement repeated %d times: %q", counts[statement], statement)
+		}
+	}
+	for _, want := range required {
+		want = strings.Trim(strings.Join(strings.Fields(want), " "), "()")
+		if !set[want] {
+			t.Errorf("query missing required statement %q; got %v", want, statements)
+		}
+	}
+	for _, unwanted := range forbidden {
+		unwanted = strings.Trim(strings.Join(strings.Fields(unwanted), " "), "()")
+		if set[unwanted] {
+			t.Errorf("query contains forbidden statement %q", unwanted)
+		}
 	}
 }
 

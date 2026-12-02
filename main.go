@@ -74,6 +74,49 @@ type action struct {
 	args             []string
 }
 
+type mapData struct {
+	roads  []osm.Road
+	water  []orb.Polygon
+	rivers []orb.LineString
+	parks  []orb.Polygon
+	rails  []osm.Rail
+}
+
+type mapDataFetcher interface {
+	FetchRoads(geo.Point, float64) ([]osm.Road, error)
+	FetchWater(geo.Point, float64) ([]orb.Polygon, error)
+	FetchCoastline(geo.Point, float64) ([]orb.LineString, error)
+	FetchRivers(geo.Point, float64) ([]orb.LineString, error)
+	FetchParks(geo.Point, float64) ([]orb.Polygon, error)
+	FetchRails(geo.Point, float64) ([]osm.Rail, error)
+}
+
+type osmMapDataFetcher struct{}
+
+func (osmMapDataFetcher) FetchRoads(c geo.Point, d float64) ([]osm.Road, error) {
+	return osm.FetchRoads(c, d)
+}
+
+func (osmMapDataFetcher) FetchWater(c geo.Point, d float64) ([]orb.Polygon, error) {
+	return osm.FetchWater(c, d)
+}
+
+func (osmMapDataFetcher) FetchCoastline(c geo.Point, d float64) ([]orb.LineString, error) {
+	return osm.FetchCoastline(c, d)
+}
+
+func (osmMapDataFetcher) FetchRivers(c geo.Point, d float64) ([]orb.LineString, error) {
+	return osm.FetchRivers(c, d)
+}
+
+func (osmMapDataFetcher) FetchParks(c geo.Point, d float64) ([]orb.Polygon, error) {
+	return osm.FetchParks(c, d)
+}
+
+func (osmMapDataFetcher) FetchRails(c geo.Point, d float64) ([]osm.Rail, error) {
+	return osm.FetchRails(c, d)
+}
+
 var qualityValues = map[string]float64{
 	"low":      150,
 	"standard": 300,
@@ -254,6 +297,64 @@ func main() {
 	fmt.Println(strings.Repeat("=", 50))
 }
 
+func fetchMapData(opts options, center geo.Point, fetchDist, halfX, halfY float64, fetcher mapDataFetcher) (mapData, error) {
+	var data mapData
+	fmt.Printf("\nGenerating map (center %.4f, %.4f)...\n", center.Lat, center.Lon)
+	fmt.Println("Downloading street network...")
+	var err error
+	data.roads, err = fetcher.FetchRoads(center, fetchDist)
+	if err != nil {
+		return mapData{}, fmt.Errorf("failed to retrieve street network: %w", err)
+	}
+	if len(data.roads) == 0 {
+		return mapData{}, fmt.Errorf("no street network data returned")
+	}
+
+	fmt.Println("Downloading water features...")
+	data.water, err = fetcher.FetchWater(center, fetchDist)
+	if err != nil {
+		fmt.Printf("⚠ water fetch failed: %v\n", err)
+		data.water = nil
+	}
+	if !opts.noCoastline {
+		fmt.Println("Downloading coastline data...")
+		coastlines, fetchErr := fetcher.FetchCoastline(center, fetchDist)
+		if fetchErr != nil {
+			fmt.Printf("⚠ coastline fetch failed: %v\n", fetchErr)
+			coastlines = nil
+		}
+		coastalWater := osm.CoastalWater(center, halfX, halfY, coastlines)
+		if len(coastalWater) > 0 {
+			data.water = append(coastalWater, data.water...)
+		}
+	}
+
+	fmt.Println("Downloading rivers...")
+	data.rivers, err = fetcher.FetchRivers(center, fetchDist)
+	if err != nil {
+		fmt.Printf("⚠ river fetch failed: %v\n", err)
+		data.rivers = nil
+	}
+	fmt.Println("Downloading parks/green spaces...")
+	data.parks, err = fetcher.FetchParks(center, fetchDist)
+	if err != nil {
+		fmt.Printf("⚠ parks fetch failed: %v\n", err)
+		data.parks = nil
+	}
+	if !opts.noRails {
+		fmt.Println("Downloading rails...")
+		data.rails, err = fetcher.FetchRails(center, fetchDist)
+		if err != nil {
+			fmt.Printf("⚠ rails fetch failed: %v\n", err)
+			data.rails = nil
+		}
+		if len(data.rails) == 0 {
+			fmt.Println(" no rails data returned")
+		}
+	}
+	return data, nil
+}
+
 func run(opts options, themesToGen []theme.Ref, settingsPath string, createRecents bool) error {
 	fileMarks := []mark.Mark(nil)
 	var err error
@@ -360,59 +461,11 @@ func run(opts options, themesToGen []theme.Ref, settingsPath string, createRecen
 	osm.SetCacheDir(opts.cacheDir)
 
 	// Fetch OSM data once (independent of theme); cache makes reruns instant.
-	fmt.Printf("\nGenerating map (center %.4f, %.4f)...\n", center.Lat, center.Lon)
-	fmt.Println("Downloading street network...")
-	roads, err := osm.FetchRoads(center, fetchDist)
+	data, err := fetchMapData(opts, center, fetchDist, halfX, halfY, osmMapDataFetcher{})
 	if err != nil {
-		return fmt.Errorf("failed to retrieve street network: %w", err)
+		return err
 	}
-	if len(roads) == 0 {
-		return fmt.Errorf("no street network data returned")
-	}
-	fmt.Println("Downloading water features...")
-	water, err := osm.FetchWater(center, fetchDist)
-	if err != nil {
-		fmt.Printf("⚠ water fetch failed: %v\n", err)
-		water = nil
-	}
-	if !opts.noCoastline {
-		fmt.Println("Downloading coastline data...")
-		coastlines, err := osm.FetchCoastline(center, fetchDist)
-		if err != nil {
-			fmt.Printf("⚠ coastline fetch failed: %v\n", err)
-			coastlines = nil
-		}
-		coastalWater := osm.CoastalWater(center, halfX, halfY, coastlines)
-		if len(coastalWater) > 0 {
-			// Coastline-derived regions provide the broad sea background; explicit
-			// water polygons are appended so they render above it.
-			water = append(coastalWater, water...)
-		}
-	}
-	fmt.Println("Downloading rivers...")
-	rivers, err := osm.FetchRivers(center, fetchDist)
-	if err != nil {
-		fmt.Printf("⚠ river fetch failed: %v\n", err)
-		rivers = nil
-	}
-	fmt.Println("Downloading parks/green spaces...")
-	parks, err := osm.FetchParks(center, fetchDist)
-	if err != nil {
-		fmt.Printf("⚠ parks fetch failed: %v\n", err)
-		parks = nil
-	}
-	var rails []osm.Rail
-	if !opts.noRails {
-		fmt.Println("Downloading rails...")
-		rails, err = osm.FetchRails(center, fetchDist)
-		if err != nil {
-			fmt.Printf("⚠ rails fetch failed: %v\n", err)
-			rails = nil
-		}
-		if len(rails) == 0 {
-			fmt.Println(" no rails data returned")
-		}
-	}
+	roads, water, rivers, parks, rails := data.roads, data.water, data.rivers, data.parks, data.rails
 
 	fmt.Println("✓ All data retrieved successfully!")
 
@@ -1338,6 +1391,7 @@ func settingsFields() []settingsField {
 		{name: "route-color", flag: "--route-color", value: func(s config.Settings) string { return s.RouteColor }},
 		{name: "route-width", flag: "--route-width", value: func(s config.Settings) string { return s.RouteWidth }},
 		{name: "cache-dir", flag: "--cache-dir", value: func(s config.Settings) string { return s.CacheDir }},
+		{name: "mirror", flag: "--mirror", value: func(s config.Settings) string { return s.Mirror }},
 		{name: "output-dir", flag: "--output-dir", value: func(s config.Settings) string { return s.OutputDir }},
 		{name: "favorite-symbols", value: func(s config.Settings) string { return strings.Join(s.FavoriteSymbols, ", ") }},
 	}
@@ -1488,6 +1542,8 @@ func clearSetting(settings *config.Settings, item string) bool {
 		settings.OutputDir = ""
 	case "cache-dir":
 		settings.CacheDir = ""
+	case "mirror":
+		settings.Mirror = ""
 	case "favorite-symbols":
 		settings.FavoriteSymbols = nil
 	default:

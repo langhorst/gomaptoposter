@@ -96,6 +96,20 @@ func TestResolveRouteWidth(t *testing.T) {
 	}
 }
 
+func TestRailStrokeWidthUsesRailScale(t *testing.T) {
+	th, err := theme.Get("terracotta")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := th.WidthForRail("rail") * mmPerPt * railWidthScale
+	if got := railStrokeWidth(th, "rail"); got != want {
+		t.Fatalf("rail stroke width = %v, want %v", got, want)
+	}
+	if got := railStrokeWidth(th, "tram"); got >= th.WidthForRail("tram")*mmPerPt {
+		t.Fatalf("rail scale was not applied: got %v", got)
+	}
+}
+
 func TestFormatCoords(t *testing.T) {
 	cases := []struct {
 		p    geo.Point
