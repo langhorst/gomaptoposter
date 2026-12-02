@@ -21,6 +21,12 @@ const (
 	httpTimeout  = 10 * time.Second
 )
 
+var (
+	nominatimEndpoint = nominatimURL
+	geocodeHTTPClient = &http.Client{Timeout: httpTimeout}
+	geocodeDelay      = func() { time.Sleep(1 * time.Second) }
+)
+
 type nominatimResult struct {
 	Lat         string  `json:"lat"`
 	Lon         string  `json:"lon"`
@@ -78,21 +84,20 @@ func GetCoordinates(city, country string) (geo.Point, error) {
 	fmt.Println("Looking up coordinates...")
 
 	// Respect Nominatim's usage policy with a small delay.
-	time.Sleep(1 * time.Second)
+	geocodeDelay()
 
 	q := url.Values{}
 	q.Set("q", fmt.Sprintf("%s, %s", city, country))
 	q.Set("format", "json")
 	q.Set("limit", "10")
 
-	req, err := http.NewRequest(http.MethodGet, nominatimURL+"?"+q.Encode(), nil)
+	req, err := http.NewRequest(http.MethodGet, nominatimEndpoint+"?"+q.Encode(), nil)
 	if err != nil {
 		return geo.Point{}, err
 	}
 	req.Header.Set("User-Agent", userAgent)
 
-	client := &http.Client{Timeout: httpTimeout}
-	resp, err := client.Do(req)
+	resp, err := geocodeHTTPClient.Do(req)
 	if err != nil {
 		return geo.Point{}, fmt.Errorf("geocoding failed for %s, %s: %w", city, country, err)
 	}

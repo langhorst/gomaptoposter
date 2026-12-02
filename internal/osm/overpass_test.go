@@ -3,6 +3,8 @@ package osm
 import (
 	"encoding/json"
 	"os"
+	"regexp"
+	"sort"
 	"strings"
 	"testing"
 
@@ -78,24 +80,72 @@ func TestRiverLines(t *testing.T) {
 	}
 }
 
-func TestFeatureQueries(t *testing.T) {
-	bbox := "1.000000,2.000000,3.000000,4.000000"
-	tests := []struct {
-		name      string
-		query     string
-		required  []string
-		forbidden []string
-	}{
-		{"roads", roadsQuery(bbox), []string{`way["highway"](` + bbox + `)`, "out geom"}, []string{`relation["highway"](` + bbox + `)`, `node["highway"](` + bbox + `)`}},
-		{"rails", railsQuery(bbox), []string{`way["railway"~"^(disused|funicular|light_rail|miniature|monorail|narrow_gauge|rail|tram)$"](` + bbox + `)`, "out geom"}, []string{`relation["railway"](` + bbox + `)`, `node["railway"](` + bbox + `)`}},
-		{"water", waterQuery(bbox), []string{`way["natural"~"^(water|bay|strait|sea|ocean|harbour)$"](` + bbox + `)`, `relation["natural"~"^(water|bay|strait|sea|ocean|harbour)$"](` + bbox + `)`, `way["place"~"^(sea|ocean|bay)$"](` + bbox + `)`, "out geom"}, []string{`node["natural"~"^(water|bay|strait|sea|ocean|harbour)$"](` + bbox + `)`, `node["place"~"^(sea|ocean|bay)$"](` + bbox + `)`}},
-		{"rivers", riverQuery(bbox), []string{`way["waterway"~"^(river|stream|canal|ditch|drain)$"](` + bbox + `)`, `relation["waterway"~"^(river|stream|canal|ditch|drain)$"](` + bbox + `)`, "out geom"}, []string{`node["waterway"~"^(river|stream|canal|ditch|drain)$"](` + bbox + `)`}},
-		{"coastline", coastlineQuery(bbox), []string{`way["natural"="coastline"](` + bbox + `)`, "out geom"}, []string{`relation["natural"="coastline"](` + bbox + `)`, `node["natural"="coastline"](` + bbox + `)`}},
-		{"parks", parksQuery(bbox), []string{`way["leisure"="park"](` + bbox + `)`, `relation["leisure"="park"](` + bbox + `)`, `way["natural"~"^(fell|grassland|wood|heath|scrub)$"](` + bbox + `)`, "out geom"}, []string{`node["leisure"="park"](` + bbox + `)`}},
+type querySelectorExpectation struct {
+	element string
+	key     string
+	values  []string
+	paired  bool
+}
+
+type queryContract struct {
+	name      string
+	query     string
+	selectors []querySelectorExpectation
+}
+
+func featureQueryContracts(bbox string) []queryContract {
+	return []queryContract{
+		{name: "roads", query: roadsQuery(bbox), selectors: []querySelectorExpectation{{element: "way", key: "highway"}}},
+		{name: "rails", query: railsQuery(bbox), selectors: []querySelectorExpectation{{element: "way", key: "railway", values: []string{"disused", "funicular", "light_rail", "miniature", "monorail", "narrow_gauge", "rail", "tram"}}}},
+		{name: "water", query: waterQuery(bbox), selectors: []querySelectorExpectation{
+			{element: "way", key: "natural", values: []string{"water", "bay", "strait", "sea", "ocean", "harbour"}, paired: true},
+			{element: "way", key: "waterway", values: []string{"riverbank", "canal", "river", "stream", "ditch", "drain"}, paired: true},
+			{element: "way", key: "water", values: []string{"river", "stream", "drain", "canal", "ditch"}, paired: true},
+			{element: "way", key: "place", values: []string{"sea", "ocean", "bay"}, paired: true},
+		}},
+		{name: "rivers", query: riverQuery(bbox), selectors: []querySelectorExpectation{
+			{element: "way", key: "waterway", values: []string{"river", "stream", "canal", "ditch", "drain"}, paired: true},
+			{element: "way", key: "water", values: []string{"river", "stream", "drain", "canal", "ditch"}, paired: true},
+		}},
+		{name: "coastline", query: coastlineQuery(bbox), selectors: []querySelectorExpectation{{element: "way", key: "natural", values: []string{"coastline"}}}},
+		{name: "parks", query: parksQuery(bbox), selectors: []querySelectorExpectation{
+			{element: "way", key: "leisure", values: []string{"park"}, paired: true},
+			{element: "way", key: "landuse", values: []string{"grass", "cemetery", "village_green", "vineyard", "orchard", "plant_nursery", "meadow", "nature_reserve", "garden", "farmland"}, paired: true},
+			{element: "way", key: "natural", values: []string{"fell", "grassland", "wood", "heath", "scrub"}, paired: true},
+		}},
 	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			assertQueryContract(t, tc.query, tc.required, tc.forbidden)
+}
+
+func TestFeatureQueriesContainExpectedSelectors(t *testing.T) {
+	for _, contract := range featureQueryContracts("1.000000,2.000000,3.000000,4.000000") {
+		t.Run(contract.name, func(t *testing.T) {
+			selectors := parseQuerySelectors(t, contract.query)
+			for _, expected := range contract.selectors {
+				assertSelectorValues(t, selectors, expected.element, expected.key, expected.values)
+				if expected.paired {
+					assertSelectorValues(t, selectors, "relation", expected.key, expected.values)
+				}
+			}
+		})
+	}
+}
+
+func TestFeatureQueriesRejectUnexpectedSelectors(t *testing.T) {
+	for _, contract := range featureQueryContracts("1.000000,2.000000,3.000000,4.000000") {
+		t.Run(contract.name, func(t *testing.T) {
+			selectors := parseQuerySelectors(t, contract.query)
+			expected := map[string]bool{}
+			for _, selector := range contract.selectors {
+				expected[selector.element+"|"+selector.key] = true
+				if selector.paired {
+					expected["relation|"+selector.key] = true
+				}
+			}
+			for key := range selectors {
+				if !expected[key] {
+					t.Errorf("unexpected query selector %q", key)
+				}
+			}
 		})
 	}
 }
@@ -161,8 +211,15 @@ func TestSetMirrorAndCacheDir(t *testing.T) {
 func queryStatements(query string) (map[string]int, []string) {
 	counts := map[string]int{}
 	for _, raw := range strings.Split(query, ";") {
-		statement := strings.Trim(strings.Join(strings.Fields(raw), " "), "()")
+		raw = strings.TrimSpace(raw)
+		if strings.HasPrefix(raw, "(") {
+			raw = strings.TrimPrefix(raw, "(")
+		}
+		statement := strings.Join(strings.Fields(raw), " ")
 		if statement == "" {
+			continue
+		}
+		if statement == ")" {
 			continue
 		}
 		counts[statement]++
@@ -174,27 +231,83 @@ func queryStatements(query string) (map[string]int, []string) {
 	return counts, statements
 }
 
-func assertQueryContract(t *testing.T, query string, required, forbidden []string) {
+var selectorPattern = regexp.MustCompile(`^(way|relation)\["([^"]+)"(?:([=~])"([^"]+)")?\]\(([^)]+)\)$`)
+
+func parseQuerySelectors(t *testing.T, query string) map[string]map[string]bool {
 	t.Helper()
 	counts, statements := queryStatements(query)
-	set := map[string]bool{}
+	selectors := map[string]map[string]bool{}
+	outGeom := false
 	for _, statement := range statements {
-		set[statement] = true
 		if counts[statement] > 1 {
 			t.Errorf("query statement repeated %d times: %q", counts[statement], statement)
 		}
+		if statement == "out geom" {
+			outGeom = true
+			continue
+		}
+		if strings.HasPrefix(statement, "[out:") {
+			continue
+		}
+		match := selectorPattern.FindStringSubmatch(statement)
+		if match == nil {
+			t.Errorf("unrecognized query selector: %q", statement)
+			continue
+		}
+		key := match[1] + "|" + match[2]
+		if _, exists := selectors[key]; exists {
+			t.Errorf("query selector group repeated: %q", key)
+		}
+		values := map[string]bool{}
+		if match[3] == "=" {
+			values[match[4]] = true
+		} else if match[3] == "~" {
+			value := strings.TrimPrefix(match[4], "^")
+			value = strings.TrimSuffix(value, "$")
+			value = strings.TrimPrefix(value, "(")
+			value = strings.TrimSuffix(value, ")")
+			for _, item := range strings.Split(value, "|") {
+				values[item] = true
+			}
+		}
+		selectors[key] = values
 	}
-	for _, want := range required {
-		want = strings.Trim(strings.Join(strings.Fields(want), " "), "()")
-		if !set[want] {
-			t.Errorf("query missing required statement %q; got %v", want, statements)
+	if !outGeom {
+		t.Error(`query is missing "out geom"`)
+	}
+	return selectors
+}
+
+func assertSelectorValues(t *testing.T, selectors map[string]map[string]bool, element, key string, expected []string) {
+	t.Helper()
+	actual, ok := selectors[element+"|"+key]
+	if !ok {
+		t.Errorf("query missing selector %s|%s", element, key)
+		return
+	}
+	want := map[string]bool{}
+	for _, value := range expected {
+		want[value] = true
+	}
+	missing := make([]string, 0)
+	for value := range want {
+		if !actual[value] {
+			missing = append(missing, value)
 		}
 	}
-	for _, unwanted := range forbidden {
-		unwanted = strings.Trim(strings.Join(strings.Fields(unwanted), " "), "()")
-		if set[unwanted] {
-			t.Errorf("query contains forbidden statement %q", unwanted)
+	extra := make([]string, 0)
+	for value := range actual {
+		if !want[value] {
+			extra = append(extra, value)
 		}
+	}
+	sort.Strings(missing)
+	sort.Strings(extra)
+	if len(missing) > 0 {
+		t.Errorf("selector %s|%s is missing values: %s", element, key, strings.Join(missing, ", "))
+	}
+	if len(extra) > 0 {
+		t.Errorf("selector %s|%s has extra values: %s", element, key, strings.Join(extra, ", "))
 	}
 }
 

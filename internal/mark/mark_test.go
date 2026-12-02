@@ -44,6 +44,30 @@ func TestParseCLIRejectsAmbiguousOptionalArguments(t *testing.T) {
 	}
 }
 
+func TestCheckHeadersChecksRequiredColumnsAsAnUnorderedSet(t *testing.T) {
+	want := []string{"Name", "Symbol", "Description", "Argument", "Alt Argument", "Group"}
+	tests := []struct {
+		name string
+		got  []string
+		need []string
+		want bool
+	}{
+		{name: "same columns with extras", got: []string{"Group", "Name", "Extra", "Argument", "Symbol", "Description", "Alt Argument"}, need: want, want: true},
+		{name: "different order", got: []string{"Symbol", "Name", "Description", "Argument", "Alt Argument", "Group"}, need: want, want: true},
+		{name: "missing required column", got: []string{"Name", "Symbol", "Description", "Argument", "Group"}, need: want, want: false},
+		{name: "duplicate required column", got: []string{"Name", "Symbol", "Description", "Argument", "Alt Argument", "Group", "Name"}, need: want, want: false},
+		{name: "duplicate expected column", got: []string{"Name", "Symbol", "Description", "Argument", "Alt Argument", "Group"}, need: []string{"Name", "Symbol", "Description", "Argument", "Alt Argument", "Group", "Name"}, want: false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := checkHeaders(tc.got, tc.need)
+			if got != tc.want {
+				t.Fatalf("checkHeaders(%v, %v) = %v, want %v", tc.got, want, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestLoadCSVAndCenterValidation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "marks.csv")
 	contents := "latitude,longitude,symbol,symbol_color,symbol_size,name,position,name_color,name_font,name_size\n" +
