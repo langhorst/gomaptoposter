@@ -34,7 +34,9 @@ type Settings struct {
 	RouteColor      string   `json:"route_color,omitempty"`
 	RouteWidth      string   `json:"route_width,omitempty"`
 	OutputDir       string   `json:"output_dir,omitempty"`
+	CacheDir        string   `json:"cache_dir,omitempty"`
 	FavoriteSymbols []string `json:"favorite_symbols,omitempty"`
+	Mirror          string   `json:"mirror,omitempty"`
 }
 
 // DataDir returns the application data directory for the current platform.

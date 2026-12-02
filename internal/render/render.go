@@ -29,7 +29,7 @@ const (
 	// roadWidthScale tunes stroke widths relative to matplotlib points. 1.0 is
 	// the direct point->mm mapping; nudge if roads look too thin/thick.
 	roadWidthScale = 1.0
-	railWidthScale = 1.25
+	railWidthScale = 0.4
 )
 
 // Params bundles everything Poster needs (mirrors create_poster's signature).
@@ -324,8 +324,8 @@ func drawRails(ctx *canvas.Context, rails []osm.Rail, th theme.Theme, toCanvas f
 			return "subway"
 		case "tram":
 			return "tram"
-		case "minature":
-			return "minature"
+		case "miniature":
+			return "miniature"
 		case "funicular":
 			return "funicular"
 		default:
@@ -493,7 +493,6 @@ func write(c *canvas.Canvas, file, format string, dpi float64) error {
 	switch strings.ToLower(format) {
 	case "png":
 		// Format inferred from the .png extension; DPI passed as a render option.
-		fmt.Printf("I: %v: m: %v\n", dpi, canvas.DPI(dpi))
 		return c.WriteFile(file, renderers.PNG(canvas.DPI(dpi)))
 	case "svg":
 		return c.WriteFile(file, renderers.SVG())

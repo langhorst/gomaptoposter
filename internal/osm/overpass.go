@@ -20,10 +20,32 @@ import (
 	"gomaptoposter/internal/geo"
 )
 
+var overpassURL = "https://overpass-api.de/api/interpreter"
+
 const (
-	overpassURL = "https://overpass-api.de/api/interpreter"
 	httpTimeout = 180 * time.Second
 )
+
+// add known free mirrors that don't require API key
+// from: https://wiki.openstreetmap.org/wiki/Overpass_API
+var mirrors = map[string]string{
+	"default": "https://overpass-api.de/api/interpreter",
+	"fossgis": "https://overpass-api.de/api/interpreter",
+	// Private.coffeee https://overpass.private.coffee/
+	"coffee": "https://overpass.private.coffee/api/interpreter",
+	// VK Maps https://maps.mail.ru/osm/tools/overpass/
+	"mail_ru": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+	"vk_maps": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+	// https://ovp.dresel.systems/
+	// data is segmented by continent, so need to specify correct one base on location
+	"europe":          "https://ovp.dresel.systems/api/interpreter",
+	"north_america":   "https://ovp.dresel.systems/api-na/interpreter",
+	"central_america": "https://ovp.dresel.systems/api-ca/interpreter",
+	"south_america":   "https://ovp.dresel.systems/api-sa/interpreter",
+	"asia":            "https://ovp.dresel.systems/api-as/interpreter",
+	"africa":          "https://ovp.dresel.systems/api-af/interpreter",
+	"oceania":         "https://ovp.dresel.systems/api-oc/interpreter",
+}
 
 // excludedHighways mirrors the values OSMnx's network_type="all" filter drops.
 var excludedHighways = map[string]bool{
@@ -74,6 +96,17 @@ type element struct {
 
 type overpassResponse struct {
 	Elements []element `json:"elements"`
+}
+
+func SetMirror(mirror string) error {
+	if url, ok := mirrors[mirror]; ok {
+		fmt.Printf("Setting mirror: %s: %s\n", mirror, url)
+		overpassURL = url
+		return nil
+
+	} else {
+		return fmt.Errorf("unknown mirror specified")
+	}
 }
 
 // fetch runs an Overpass query, caching the raw JSON under key.
@@ -157,6 +190,11 @@ func bboxStr(b geo.BBox) string {
 	return fmt.Sprintf("%f,%f,%f,%f", b.South, b.West, b.North, b.East)
 }
 
+func SetCacheDir(dir string) string {
+	fmt.Printf("Setting cache: %s\n", dir)
+	return cache.SetDir(dir)
+}
+
 func cacheKey(name string, c geo.Point, dist float64) string {
 	return fmt.Sprintf("%s_%.5f_%.5f_%.0f", name, c.Lat, c.Lon, dist)
 }
@@ -193,9 +231,11 @@ func FetchRoads(center geo.Point, distMeters float64) ([]Road, error) {
 // nothing at the moment, but has ability to exclude them
 func FetchRails(center geo.Point, distMeters float64) ([]Rail, error) {
 	bbox := bboxStr(geo.BBoxDegrees(center, distMeters))
-	query := fmt.Sprintf("[out:json][timeout:120];way[\"railway\"](%s);out geom;", bbox)
+	query := fmt.Sprintf("[out:json][timeout:120];"+
+		"way[\"railway\"~\"^(disused|funicular|light_rail|miniature|monorail|narrow_gauge|rail|tram)$\"](%s);"+
+		"out geom;", bbox)
 
-	resp, err := fetch(cacheKey("rails", center, distMeters), query)
+	resp, err := fetch(cacheKey("rails-v1", center, distMeters), query)
 	if err != nil {
 		return nil, err
 	}
@@ -216,7 +256,6 @@ func FetchRails(center geo.Point, distMeters float64) ([]Rail, error) {
 	}
 	return rails, nil
 }
-
 
 // FetchWater returns explicitly mapped water polygons (natural water/bay/strait,
 // sea/ocean, and riverbank).
@@ -240,7 +279,6 @@ func FetchWater(center geo.Point, distMeters float64) ([]orb.Polygon, error) {
 	return polygonsFrom(resp), nil
 }
 
-
 // FetchRivers returns rivers mapped as single-line waterway ways.
 func FetchRivers(center geo.Point, distMeters float64) ([]orb.LineString, error) {
 	bbox := bboxStr(geo.BBoxDegrees(center, distMeters))
@@ -251,11 +289,12 @@ func FetchRivers(center geo.Point, distMeters float64) ([]orb.LineString, error)
 			"way[\"water\"~\"^(river|stream|drain|canal|ditch)$\"](%[1]s);"+
 			"relation[\"water\"~\"^(river|stream|drain|canal|ditch)$\"](%[1]s);"+
 			");out geom;", bbox)
-	resp, err := fetch(cacheKey("rivers", center, distMeters), query)
+	resp, err := fetch(cacheKey("rivers-v1", center, distMeters), query)
 	if err != nil {
 		return nil, err
 	}
 	return riverLinesFrom(resp), nil
+}
 
 // FetchCoastline returns coastline ways within distMeters of center. Coastline
 // ways are converted into viewport water polygons separately because they are
@@ -263,16 +302,7 @@ func FetchRivers(center geo.Point, distMeters float64) ([]orb.LineString, error)
 func FetchCoastline(center geo.Point, distMeters float64) ([]orb.LineString, error) {
 	bbox := bboxStr(geo.BBoxDegrees(center, distMeters))
 	query := fmt.Sprintf("[out:json][timeout:120];way[\"natural\"=\"coastline\"](%s);out geom;", bbox)
-	key := cacheKey("coastline-v1", center, distMeters)
-	// Reuse coastline caches produced by the Python implementation and the
-	// initial Go coastline experiment. New live responses use the versioned key.
-	if _, ok := cache.Get(key); !ok {
-		legacyKey := cacheKey("coastline", center, distMeters)
-		if _, legacyOK := cache.Get(legacyKey); legacyOK {
-			key = legacyKey
-		}
-	}
-	resp, err := fetch(key, query)
+	resp, err := fetch(cacheKey("coastline-v1", center, distMeters), query)
 	if err != nil {
 		return nil, err
 	}
@@ -287,7 +317,6 @@ func FetchCoastline(center geo.Point, distMeters float64) ([]orb.LineString, err
 	return lines, nil
 }
 
-
 // FetchParks returns park/green-space polygons (leisure park, landuse grass).
 func FetchParks(center geo.Point, distMeters float64) ([]orb.Polygon, error) {
 	bbox := bboxStr(geo.BBoxDegrees(center, distMeters))
@@ -300,13 +329,12 @@ func FetchParks(center geo.Point, distMeters float64) ([]orb.Polygon, error) {
 			"way[\"natural\"~\"^(fell|grassland|wood|heath|scrub)$\"](%[1]s);"+
 			"relation[\"natural\"~\"^(fell|grassland|wood|heath|scrub)$\"](%[1]s);"+
 			");out geom;", bbox)
-	resp, err := fetch(cacheKey("parks", center, distMeters), query)
+	resp, err := fetch(cacheKey("parks-v2", center, distMeters), query)
 	if err != nil {
 		return nil, err
 	}
 	return polygonsFrom(resp), nil
 }
-
 
 func toLineString(pts []llPoint) orb.LineString {
 	ls := make(orb.LineString, len(pts))

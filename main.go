@@ -52,9 +52,11 @@ type options struct {
 	routeColor    string
 	routeWidth    string
 	noCoastline   bool
+	noRails       bool
 	outputDir     string
 	configFile    string
 	configDir     string
+	cacheDir      string
 	createPaths   bool
 	saveSettings  bool
 	themesDir     string
@@ -64,6 +66,7 @@ type options struct {
 	favorites     []string
 	marksFile     string
 	marks         []mark.Mark
+	mirror        string
 }
 
 type action struct {
@@ -192,7 +195,19 @@ func main() {
 		fmt.Printf("Error: %v\n", err)
 		os.Exit(1)
 	}
-
+	var cacheDir string
+	if opts.cacheDir != "" {
+		cacheDir = opts.cacheDir
+	} else if os.Getenv("GOMAPTOPOSTER_CACHE_DIR") != "" {
+		cacheDir = os.Getenv("GOMAPTOPOSTER_CACHE_DIR")
+	}
+	if cacheDir, err = validateCacheDir(cacheDir, opts.createPaths); err != nil {
+		fmt.Printf("Error: %v\n", err)
+		os.Exit(1)
+	}
+	if cacheDir != "" {
+		opts.cacheDir = cacheDir
+	}
 	available, err := resolver.List()
 	if err != nil || len(available) == 0 {
 		fmt.Println("No themes found.")
@@ -342,6 +357,8 @@ func run(opts options, themesToGen []theme.Ref, settingsPath string, createRecen
 	// Fetch enough OSM data to cover the (possibly non-square) crop.
 	fetchDist := math.Max(halfX, halfY)
 
+	osm.SetCacheDir(opts.cacheDir)
+
 	// Fetch OSM data once (independent of theme); cache makes reruns instant.
 	fmt.Printf("\nGenerating map (center %.4f, %.4f)...\n", center.Lat, center.Lon)
 	fmt.Println("Downloading street network...")
@@ -384,14 +401,17 @@ func run(opts options, themesToGen []theme.Ref, settingsPath string, createRecen
 		fmt.Printf("⚠ parks fetch failed: %v\n", err)
 		parks = nil
 	}
-	fmt.Println("Downloading rails...")
-	rails, err := osm.FetchRails(center, fetchDist)
-	if err != nil {
-		fmt.Printf("⚠ rails fetch failed: %v\n", err)
-		rails = nil
-	}
-	if len(rails) == 0 {
-		fmt.Println(" no rails data returned")
+	var rails []osm.Rail
+	if !opts.noRails {
+		fmt.Println("Downloading rails...")
+		rails, err = osm.FetchRails(center, fetchDist)
+		if err != nil {
+			fmt.Printf("⚠ rails fetch failed: %v\n", err)
+			rails = nil
+		}
+		if len(rails) == 0 {
+			fmt.Println(" no rails data returned")
+		}
 	}
 
 	fmt.Println("✓ All data retrieved successfully!")
@@ -436,6 +456,7 @@ func run(opts options, themesToGen []theme.Ref, settingsPath string, createRecen
 			OutputFile:   out,
 			Format:       opts.format,
 		}
+
 		if err := render.Poster(params, roads, water, parks, rivers, rails, route); err != nil {
 			return fmt.Errorf("rendering %s: %w", name, err)
 		}
@@ -503,6 +524,7 @@ func parseArgsMeta(args []string) (options, map[string]bool, error) {
 		height:   16,
 		format:   "png",
 		quality:  300,
+		mirror:   "default",
 	}
 	explicit := map[string]bool{}
 
@@ -522,16 +544,19 @@ func parseArgsMeta(args []string) (options, map[string]bool, error) {
 		"--route-color":    &opts.routeColor,
 		"--route-width":    &opts.routeWidth,
 		"--output-dir":     &opts.outputDir,
+		"--cache-dir":      &opts.cacheDir,
 		"--config-file":    &opts.configFile,
 		"--config-dir":     &opts.configDir,
 		"--themes-dir":     &opts.themesDir,
 		"--theme-location": &opts.themeLocation,
 		"--marks-file":     &opts.marksFile,
+		"--mirror":         &opts.mirror,
 	}
 	boolFlags := map[string]*bool{
 		"--all-themes": &opts.allThemes, "--All-themes": &opts.allThemes,
 		"--list-themes":   &opts.listThemes,
 		"--no-coastline":  &opts.noCoastline,
+		"--no-rails":      &opts.noRails,
 		"--create":        &opts.createPaths,
 		"--save-settings": &opts.saveSettings,
 		"--no-recents":    &opts.noRecents,
@@ -648,6 +673,14 @@ func parseArgsMeta(args []string) (options, map[string]bool, error) {
 	if opts.format != "png" && opts.format != "svg" && opts.format != "pdf" {
 		return opts, explicit, fmt.Errorf("invalid format %q (choose png, svg, or pdf)", opts.format)
 	}
+
+	if opts.mirror != "" {
+		err := osm.SetMirror(opts.mirror)
+		if err != nil {
+			return opts, explicit, err
+		}
+	}
+
 	return opts, explicit, nil
 }
 
@@ -733,6 +766,13 @@ func applySettings(o *options, s config.Settings, explicit map[string]bool) {
 	if !flagSet(explicit, "--output-dir") {
 		o.outputDir = s.OutputDir
 	}
+	if !flagSet(explicit, "--cache-dir") {
+		o.cacheDir = s.CacheDir
+	}
+	if !flagSet(explicit, "--mirror") {
+		o.mirror = s.Mirror
+	}
+
 	o.favorites = append([]string(nil), s.FavoriteSymbols...)
 }
 
@@ -758,6 +798,8 @@ func settingsFromOptions(o options) config.Settings {
 		RouteColor:      o.routeColor,
 		RouteWidth:      o.routeWidth,
 		OutputDir:       o.outputDir,
+		CacheDir:        o.cacheDir,
+		Mirror:          o.mirror,
 		FavoriteSymbols: append([]string(nil), o.favorites...),
 	}
 }
@@ -789,6 +831,40 @@ func validateOutputDir(dir string) error {
 	test.Close()
 	_ = os.Remove(name)
 	return nil
+}
+
+func validateCacheDir(dir string, createDir bool) (string, error) {
+	if dir == "" {
+		// not set. Use "Application Dir"
+		baseDir, err := config.DataDir()
+		if err != nil {
+			return "", err
+		}
+		cacheDir := filepath.Join(baseDir, "cache")
+		return cacheDir, os.MkdirAll(cacheDir, 0o755)
+	}
+	if info, err := os.Stat(dir); os.IsNotExist(err) {
+		if !createDir {
+			return "", fmt.Errorf("output directory %s: %w", dir, err)
+		} else {
+			return dir, os.Mkdir(dir, 0o755)
+		}
+	} else {
+		if err != nil {
+			return "", fmt.Errorf("output directory %s: %w", dir, err)
+		}
+		if !info.IsDir() {
+			return "", fmt.Errorf("output path %s is not a directory", dir)
+		}
+		test, err := os.CreateTemp(dir, ".gomaptoposter-write-test-*")
+		if err != nil {
+			return "", fmt.Errorf("output directory %s is not writable: %w", dir, err)
+		}
+		name := test.Name()
+		test.Close()
+		_ = os.Remove(name)
+	}
+	return dir, nil
 }
 
 func executableName() string {
@@ -842,6 +918,9 @@ Options:
   --buffer               Route margin in meters (default: automatic)
   --route-color          GPS trace color (default: theme or #E63946)
   --route-width          Trace thickness: thin, medium, thick, xthick, or a number
+  --no-coastline         Do not process coastline data to fill in large bodies of water
+  --no-rails             Do not include rail(way) information
+  --mirror               Specify OSM Overpass Mirror to use
   --latitude, -lat       Override latitude center point
   --longitude, -long     Override longitude center point
   --country-label        Override country text displayed on the poster
@@ -870,6 +949,20 @@ Notes:
     4000-6000m   Small/dense cities (Venice, Amsterdam old center)
     8000-12000m  Medium cities, focused downtown (Paris, Barcelona)
     15000-20000m Large metros, full city view (Tokyo, Mumbai)
+
+  Mirrors:
+    default:         Main Instance (FOSSGIS)
+    fossgis:         Main Instance (FOSSGIS)
+    coffee:          Private.Coffee,
+    mail_ru:         VK Maps (mail.ru)
+    vk_maps:         VK Maps (mail.ru)
+    europe:          Dresel Europe Data
+    north_america:   Dresel North America Data,
+    central_america: Dresel Central America Data,
+    south_america:   Dresel South America Data,
+    asia:            Dresel Asia Data,
+    africa:          Dresel Africa Data,
+    oceania:         Dresel Oceania Data,
 
   Generated posters are saved to the 'posters/' directory unless told otherwise.
 
@@ -1244,6 +1337,7 @@ func settingsFields() []settingsField {
 		}},
 		{name: "route-color", flag: "--route-color", value: func(s config.Settings) string { return s.RouteColor }},
 		{name: "route-width", flag: "--route-width", value: func(s config.Settings) string { return s.RouteWidth }},
+		{name: "cache-dir", flag: "--cache-dir", value: func(s config.Settings) string { return s.CacheDir }},
 		{name: "output-dir", flag: "--output-dir", value: func(s config.Settings) string { return s.OutputDir }},
 		{name: "favorite-symbols", value: func(s config.Settings) string { return strings.Join(s.FavoriteSymbols, ", ") }},
 	}
@@ -1392,6 +1486,8 @@ func clearSetting(settings *config.Settings, item string) bool {
 		settings.RouteWidth = ""
 	case "output-dir":
 		settings.OutputDir = ""
+	case "cache-dir":
+		settings.CacheDir = ""
 	case "favorite-symbols":
 		settings.FavoriteSymbols = nil
 	default:
@@ -2148,6 +2244,9 @@ Options:
   --route-color         Hex color for the GPS trace (default: theme or #E63946)
   --route-width         GPS trace thickness: thin, medium, thick, xthick, or a
                         positive number (default: medium)
+  --no-coastline        Do not process coastline data to fill in large bodies of water
+  --no-rails            Do not include rail(way) information
+  --mirror              Specify OSM Overpass Mirror to use
   --latitude, -lat      Override latitude center point
   --longitude, -long    Override longitude center point
   --country-label       Override country text displayed on poster
@@ -2203,6 +2302,20 @@ Notes:
     4000-6000m   Small/dense cities (Venice, Amsterdam old center)
     8000-12000m  Medium cities, focused downtown (Paris, Barcelona)
     15000-20000m Large metros, full city view (Tokyo, Mumbai)
+
+  Mirrors:
+    default:         Main Instance (FOSSGIS)
+    fossgis:         Main Instance (FOSSGIS)
+    coffee:          Private.Coffee,
+    mail_ru:         VK Maps (mail.ru)
+    vk_maps:         VK Maps (mail.ru)
+    europe:          Dresel Europe Data
+    north_america:   Dresel North America Data,
+    central_america: Dresel Central America Data,
+    south_america:   Dresel South America Data,
+    asia:            Dresel Asia Data,
+    africa:          Dresel Africa Data,
+    oceania:         Dresel Oceania Data,
 
   Generated posters are saved to the 'posters/' directory unless told otherwise.
 `, command)

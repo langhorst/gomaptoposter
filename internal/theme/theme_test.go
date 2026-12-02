@@ -47,14 +47,14 @@ func TestColorAndWidthRailHierarchy(t *testing.T) {
 		color   string
 		width   float64
 	}{
-		{"rail", th.RailDefault, 1.4},
-		{"light_rail", th.RailDefault, 1.4},
-		{"narrow_gauge", th.RailDefault, 1.4},
-		{"monorail", th.RailDefault, 1.4},
-		{"subway", th.RailDefault, 1.2},
-		{"tram", th.RailDefault, 0.8},
-		{"minature", th.RailDefault, 0.6},
-		{"funicular", th.RailDefault, 1.2},
+		{"rail", th.RailDefault, 1.2},
+		{"light_rail", th.RailDefault, 1.2},
+		{"narrow_gauge", th.RailDefault, 1.2},
+		{"monorail", th.RailDefault, 1.2},
+		{"subway", th.RailDefault, 1.1},
+		{"tram", th.RailDefault, 0.9},
+		{"miniature", th.RailDefault, 0.6},
+		{"funicular", th.RailDefault, 1.1},
 		{"default", th.RailDefault, 1.0},
 
 		// Missing railway maps to "unclassified" (Python get default) -> residential.
