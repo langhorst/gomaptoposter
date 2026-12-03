@@ -42,20 +42,20 @@ go build -o gomaptoposter .
 
 # List themes
 ./gomaptoposter --list-themes
-./gomaptoposter theme list
+./gomaptoposter themes list
 
 # Explicit poster generation and command help
 ./gomaptoposter generate -c "New York" -C "USA"
-./gomaptoposter help theme
-./gomaptoposter theme --help
+./gomaptoposter help themes
+./gomaptoposter themes --help
 
 # Search mark symbols
-./gomaptoposter mark list --search arrow
+./gomaptoposter marks list --search arrow
 
 # Manage custom themes and installed fonts
-./gomaptoposter theme add --create my-theme.json
-./gomaptoposter theme export noir > noir.json
-./gomaptoposter font list --search "Roboto"
+./gomaptoposter themes add --create my-theme.json
+./gomaptoposter themes export noir > noir.json
+./gomaptoposter fonts list --search "Roboto"
 
 # Save and inspect generation settings
 ./gomaptoposter settings save --city "Paris" --country "France" --create
@@ -139,17 +139,17 @@ Latitude and longitude are required except for one optional row named `center`
 with blank coordinates. Inline marks and CSV marks can be combined. Marks are
 transient command inputs and are not saved in `config.json`.
 
-The complete symbol catalog can be searched with `mark list`:
+The complete symbol catalog can be searched with `marks list`:
 
 ```sh
-./gomaptoposter mark list
-./gomaptoposter mark list --search transportation
-./gomaptoposter mark list --group warning --format markdown
-./gomaptoposter mark list --argument heart --format csv
-./gomaptoposter mark favorite add heart star
-./gomaptoposter mark list --favorites
-./gomaptoposter mark list --recents --sort recent-desc
-./gomaptoposter mark favorite remove star
+./gomaptoposter marks list
+./gomaptoposter marks list --search transportation
+./gomaptoposter marks list --group warning --format markdown
+./gomaptoposter marks list --argument heart --format csv
+./gomaptoposter marks favorite add heart star
+./gomaptoposter marks list --favorites
+./gomaptoposter marks list --recents --sort recent-desc
+./gomaptoposter marks favorite remove star
 ```
 
 Favorites are stored in the active settings file. Successful generations record
@@ -171,22 +171,23 @@ Available action arguments are:
 
 ```text
 generate [poster options]
-theme list [--themes-dir DIR] [--config-file FILE|--config-dir DIR]
-theme add <file-or-directory> [--themes-dir DIR] [--overwrite] [--create] [--keep-filename]
-theme export <name> [--output FILE] [--theme-location SOURCE]
-font list [--search TEXT]
-mark list [--search TEXT] [--name TEXT] [--description TEXT]
+themes list [--themes-dir DIR] [--config-file FILE|--config-dir DIR]
+themes add <file-or-directory> [--themes-dir DIR] [--overwrite] [--create] [--keep-filename]
+themes export <name> [--output FILE] [--theme-location SOURCE]
+fonts list [--search TEXT] [--source app|cache|system]...
+           [--format table|csv|markdown] [--sort source|name]
+marks list [--search TEXT] [--name TEXT] [--description TEXT]
           [--argument TEXT] [--group TEXT] [--favorites|--recents]
           [--sort SORT] [--extended|--no-extended]
           [--format table|csv|markdown]
           [--config-file FILE|--config-dir DIR]
-mark favorite add <symbol>... [--config-file FILE|--config-dir DIR] [--create]
-mark favorite remove <symbol>... [--config-file FILE|--config-dir DIR] [--create]
+marks favorite add <symbol>... [--config-file FILE|--config-dir DIR] [--create]
+marks favorite remove <symbol>... [--config-file FILE|--config-dir DIR] [--create]
 settings save [poster options]
 settings show [--config-file FILE|--config-dir DIR]
 settings export [--output FILE] [--overwrite]
 settings delete <item>... [--config-file FILE|--config-dir DIR]
-help [generate|theme|font|mark|settings]
+help [generate|themes|fonts|marks|settings]
 ```
 
 The flag-only poster syntax remains supported. `help <command>`, `<command>

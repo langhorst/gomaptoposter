@@ -9,11 +9,54 @@ import (
 	"testing"
 	"time"
 
+	"github.com/paulmach/orb"
+
 	"gomaptoposter/internal/config"
+	"gomaptoposter/internal/fonts"
 	"gomaptoposter/internal/geo"
 	"gomaptoposter/internal/mark"
+	"gomaptoposter/internal/osm"
 	"gomaptoposter/internal/theme"
 )
+
+type recordingMapFetcher struct {
+	calls  map[string]int
+	errors map[string]error
+	roads  []osm.Road
+	water  []orb.Polygon
+	coast  []orb.LineString
+	rivers []orb.LineString
+	parks  []orb.Polygon
+	rails  []osm.Rail
+}
+
+func newRecordingMapFetcher() *recordingMapFetcher {
+	return &recordingMapFetcher{calls: map[string]int{}, errors: map[string]error{}}
+}
+
+func (f *recordingMapFetcher) call(name string) error {
+	f.calls[name]++
+	return f.errors[name]
+}
+
+func (f *recordingMapFetcher) FetchRoads(geo.Point, float64) ([]osm.Road, error) {
+	return f.roads, f.call("roads")
+}
+func (f *recordingMapFetcher) FetchWater(geo.Point, float64) ([]orb.Polygon, error) {
+	return f.water, f.call("water")
+}
+func (f *recordingMapFetcher) FetchCoastline(geo.Point, float64) ([]orb.LineString, error) {
+	return f.coast, f.call("coastline")
+}
+func (f *recordingMapFetcher) FetchRivers(geo.Point, float64) ([]orb.LineString, error) {
+	return f.rivers, f.call("rivers")
+}
+func (f *recordingMapFetcher) FetchParks(geo.Point, float64) ([]orb.Polygon, error) {
+	return f.parks, f.call("parks")
+}
+func (f *recordingMapFetcher) FetchRails(geo.Point, float64) ([]osm.Rail, error) {
+	return f.rails, f.call("rails")
+}
 
 func TestParseLatLon(t *testing.T) {
 	cases := []struct {
@@ -35,6 +78,24 @@ func TestParseLatLon(t *testing.T) {
 		if math.Abs(got-c.want) > 1e-6 {
 			t.Errorf("parseLatLon(%q)=%v want %v", c.in, got, c.want)
 		}
+	}
+}
+
+func TestNormalizeActionCommandAcceptsPluralAndSingularForms(t *testing.T) {
+	tests := map[string]string{
+		"font": "fonts", "fonts": "fonts",
+		"mark": "marks", "marks": "marks",
+		"theme": "themes", "themes": "themes",
+		"setting": "settings", "settings": "settings",
+		"generate": "generate",
+	}
+	for input, want := range tests {
+		if got := normalizeActionCommand(input); got != want || !isActionCommand(input) {
+			t.Errorf("normalizeActionCommand(%q) = %q, action = %v; want %q", input, got, isActionCommand(input), want)
+		}
+	}
+	if isActionCommand("unknown") || normalizeActionCommand("unknown") != "" {
+		t.Error("unknown command was accepted")
 	}
 }
 
@@ -61,6 +122,72 @@ func TestParseArgsShortFlags(t *testing.T) {
 	}
 	if opts.format != "svg" {
 		t.Errorf("format wrong: %+v", opts)
+	}
+}
+
+func TestFetchMapDataFeatureFlags(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		noCoastline   bool
+		noRails       bool
+		wantCoastline int
+		wantRails     int
+	}{
+		{name: "all layers", wantCoastline: 1, wantRails: 1},
+		{name: "no coastline", noCoastline: true, wantCoastline: 0, wantRails: 1},
+		{name: "no rails", noRails: true, wantCoastline: 1, wantRails: 0},
+		{name: "no optional layers", noCoastline: true, noRails: true, wantCoastline: 0, wantRails: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fetcher := newRecordingMapFetcher()
+			fetcher.roads = []osm.Road{{Highway: "residential", Line: orb.LineString{{0, 0}, {1, 1}}}}
+			_, err := fetchMapData(options{noCoastline: tc.noCoastline, noRails: tc.noRails}, geo.Point{}, 1000, 1000, 1000, fetcher)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if fetcher.calls["roads"] != 1 || fetcher.calls["water"] != 1 || fetcher.calls["rivers"] != 1 || fetcher.calls["parks"] != 1 {
+				t.Fatalf("required/optional calls = %#v", fetcher.calls)
+			}
+			if fetcher.calls["coastline"] != tc.wantCoastline {
+				t.Fatalf("coastline calls = %d, want %d", fetcher.calls["coastline"], tc.wantCoastline)
+			}
+			if fetcher.calls["rails"] != tc.wantRails {
+				t.Fatalf("rail calls = %d, want %d", fetcher.calls["rails"], tc.wantRails)
+			}
+		})
+	}
+}
+
+func TestFetchMapDataRoadErrorsAreFatalOptionalErrorsAreIgnored(t *testing.T) {
+	optional := newRecordingMapFetcher()
+	optional.roads = []osm.Road{{Highway: "residential", Line: orb.LineString{{0, 0}, {1, 1}}}}
+	optional.errors["water"] = io.ErrUnexpectedEOF
+	optional.errors["coastline"] = io.ErrUnexpectedEOF
+	optional.errors["rivers"] = io.ErrUnexpectedEOF
+	optional.errors["parks"] = io.ErrUnexpectedEOF
+	optional.errors["rails"] = io.ErrUnexpectedEOF
+	if _, err := fetchMapData(options{}, geo.Point{}, 1000, 1000, 1000, optional); err != nil {
+		t.Fatalf("optional layer error was fatal: %v", err)
+	}
+
+	required := newRecordingMapFetcher()
+	required.errors["roads"] = io.ErrUnexpectedEOF
+	if _, err := fetchMapData(options{}, geo.Point{}, 1000, 1000, 1000, required); err == nil {
+		t.Fatal("road error was not fatal")
+	}
+}
+
+func TestFetchMapDataPrependsCoastlineWater(t *testing.T) {
+	fetcher := newRecordingMapFetcher()
+	fetcher.roads = []osm.Road{{Highway: "residential", Line: orb.LineString{{0, 0}, {1, 1}}}}
+	fetcher.water = []orb.Polygon{{orb.Ring{{0, 0}, {0.1, 0}, {0.1, 0.1}, {0, 0.1}, {0, 0}}}}
+	fetcher.coast = []orb.LineString{{{-2, 0}, {2, 0}}}
+	data, err := fetchMapData(options{}, geo.Point{}, 1000, 100000, 100000, fetcher)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data.water) < 2 {
+		t.Fatalf("water layers = %d, want coastline and explicit water", len(data.water))
 	}
 }
 
@@ -129,12 +256,34 @@ func TestParseArgsInvalidFormat(t *testing.T) {
 }
 
 func TestParseArgsFeatureFlags(t *testing.T) {
-	opts, err := parseArgs([]string{"--output-dir", "out", "--config-dir", "cfg", "--themes-dir", "themes", "--theme-location", "cli", "--save-settings", "--create"})
+	opts, err := parseArgs([]string{"--output-dir", "out", "--cache-dir", "cache", "--mirror", "europe", "--config-dir", "cfg", "--themes-dir", "themes", "--theme-location", "cli", "--save-settings", "--create", "--no-coastline", "--no-rails"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if opts.outputDir != "out" || opts.configDir != "cfg" || opts.themesDir != "themes" || opts.themeLocation != "cli" || !opts.saveSettings || !opts.createPaths {
+	if opts.outputDir != "out" || opts.cacheDir != "cache" || opts.mirror != "europe" || opts.configDir != "cfg" || opts.themesDir != "themes" || opts.themeLocation != "cli" || !opts.saveSettings || !opts.createPaths || !opts.noCoastline || !opts.noRails {
 		t.Fatalf("unexpected feature options: %#v", opts)
+	}
+}
+
+func TestValidateCacheDir(t *testing.T) {
+	existing := t.TempDir()
+	if got, err := validateCacheDir(existing, false); err != nil || got != existing {
+		t.Fatalf("existing cache dir = %q, %v", got, err)
+	}
+	missing := filepath.Join(t.TempDir(), "cache")
+	if _, err := validateCacheDir(missing, false); err == nil {
+		t.Fatal("missing cache directory accepted without create")
+	}
+	got, err := validateCacheDir(missing, true)
+	if err != nil || got != missing {
+		t.Fatalf("created cache dir = %q, %v", got, err)
+	}
+	file := filepath.Join(t.TempDir(), "cache-file")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := validateCacheDir(file, false); err == nil {
+		t.Fatal("cache file accepted as directory")
 	}
 }
 
@@ -143,6 +292,7 @@ func TestSettingsActions(t *testing.T) {
 	if err := saveSettingsAction([]string{
 		"--config-file", path, "--create", "--city", "Paris", "--country", "France",
 		"--distance", "12000", "--all-themes", "--font-family", "Noto Sans",
+		"--cache-dir", filepath.Join(t.TempDir(), "cache"), "--mirror", "europe",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +301,7 @@ func TestSettingsActions(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("saved settings = %#v, found=%v, err=%v", settings, found, err)
 	}
-	if settings.City != "Paris" || settings.Distance != 12000 || !settings.AllThemes {
+	if settings.City != "Paris" || settings.Distance != 12000 || !settings.AllThemes || settings.Mirror != "europe" {
 		t.Fatalf("unexpected saved settings: %#v", settings)
 	}
 
@@ -164,7 +314,7 @@ func TestSettingsActions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, expected := range []string{"Saved settings:", "distance", "12000", "custom-poster", "--all-themes"} {
+	for _, expected := range []string{"Saved settings:", "distance", "12000", "custom-poster", "--all-themes", "--cache-dir", "--mirror", "europe"} {
 		if !strings.Contains(output, expected) {
 			t.Errorf("show output missing %q: %s", expected, output)
 		}
@@ -181,14 +331,14 @@ func TestSettingsActions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := deleteSettingsAction([]string{"distance", "all-themes", "--config-file", path}); err != nil {
+	if err := deleteSettingsAction([]string{"distance", "all-themes", "cache-dir", "mirror", "--config-file", path}); err != nil {
 		t.Fatal(err)
 	}
 	settings, _, err = config.Load(path, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if settings.Distance != 0 || settings.AllThemes {
+	if settings.Distance != 0 || settings.AllThemes || settings.CacheDir != "" || settings.Mirror != "" {
 		t.Fatalf("deleted settings retained values: %#v", settings)
 	}
 }
@@ -203,47 +353,6 @@ func TestSettingsActionsRequireExistingConfig(t *testing.T) {
 	}
 	if err := deleteSettingsAction([]string{"distance", "--config-file", path}); err == nil {
 		t.Fatal("expected missing config error from delete")
-	}
-}
-
-func TestHelpUsesRequestedCommandName(t *testing.T) {
-	output, err := captureMainOutput(t, func() error {
-		return printCommandHelp("theme", "poster-tool")
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(output, "poster-tool theme list") || strings.Contains(output, "gomaptoposter theme list") {
-		t.Fatalf("unexpected command-specific help: %s", output)
-	}
-
-	output, err = captureMainOutput(t, func() error {
-		printExamples("poster-tool")
-		return nil
-	})
-	if !strings.Contains(output, "poster-tool --city") || strings.Contains(output, "gomaptoposter --city") {
-		t.Fatalf("unexpected general help: %s", output)
-	}
-}
-
-func TestCommandHelpHasConsistentSections(t *testing.T) {
-	for _, kind := range []string{"generate", "theme", "font", "mark", "settings"} {
-		t.Run(kind, func(t *testing.T) {
-			output, err := captureMainOutput(t, func() error {
-				return printCommandHelp(kind, "poster-tool")
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, section := range []string{"Usage:", "Examples:", "Options:", "Notes:"} {
-				if !strings.Contains(output, section) {
-					t.Errorf("help output missing %q: %s", section, output)
-				}
-			}
-			if strings.Contains(output, "gomaptoposter") || !strings.Contains(output, "poster-tool") {
-				t.Errorf("help output did not use supplied command name: %s", output)
-			}
-		})
 	}
 }
 
@@ -395,6 +504,66 @@ func TestMarkListOptionValidationAndExtendedFormats(t *testing.T) {
 				t.Errorf("%s output missing %q: %s", format, expected, output)
 			}
 		}
+	}
+}
+
+func TestFontListOutputFormatsAndTablePadding(t *testing.T) {
+	entries := []fonts.ListEntry{
+		{Name: "A", File: "%APP%/a.ttf"},
+		{Name: "Medium", File: "%CACHE%/medium.ttf"},
+		{Name: "A very long font", File: "%SYSTEM%/long.ttf"},
+		{Name: "B", File: "%SYSTEM%/b.ttf"},
+		{Name: "C", File: "%SYSTEM%/c.ttf"},
+	}
+	output, err := captureMainOutput(t, func() error { return writeFontList(entries, "table") })
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+	if len(lines) != len(entries)+1 || !strings.HasPrefix(lines[0], "Font Name") || !strings.Contains(lines[0], "File") {
+		t.Fatalf("table output = %q", output)
+	}
+	if index := strings.Index(lines[1], "%APP%"); index != len("Font Name")+1 {
+		t.Fatalf("table name was not padded to percentile width: %q (file index %d)", lines[1], index)
+	}
+
+	for _, format := range []string{"csv", "markdown"} {
+		output, err := captureMainOutput(t, func() error { return writeFontList(entries[:1], format) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(output, "Font Name") || !strings.Contains(output, "File") || !strings.Contains(output, "%APP%/a.ttf") {
+			t.Fatalf("%s output = %q", format, output)
+		}
+	}
+}
+
+func TestFontListActionOptionValidation(t *testing.T) {
+	for _, args := range [][]string{
+		{"--format", "yaml"},
+		{"--sort", "path"},
+		{"--source", "unknown"},
+		{"--search"},
+	} {
+		if err := listFontsAction(args); err == nil {
+			t.Errorf("listFontsAction(%v) accepted invalid arguments", args)
+		}
+	}
+}
+
+func TestFontListCacheDirUsesExplicitAndSavedLocations(t *testing.T) {
+	t.Setenv("GOMAPTOPOSTER_FONTS_DIR", "")
+	t.Setenv("GOMAPTOPOSTER_CONFIG_FILE", "")
+	t.Setenv("GOMAPTOPOSTER_CONFIG_DIR", "")
+	configPath := filepath.Join(t.TempDir(), "config.json")
+	if err := config.Save(configPath, config.Settings{FontsDir: "/saved/fonts"}, false); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := fontListCacheDir(configPath, ""); err != nil || got != "/saved/fonts" {
+		t.Fatalf("saved fonts directory = %q, %v", got, err)
+	}
+	if got, err := fontListCacheDir("", ""); err != nil || filepath.Base(got) != "fonts" {
+		t.Fatalf("default fonts directory = %q, %v", got, err)
 	}
 }
 
@@ -563,5 +732,56 @@ func TestThemeSourceFilenamePreservesDashesAmpersandsAndUnderscores(t *testing.T
 		if got != want {
 			t.Errorf("themeSourceFilename(%q) = %q, want %q", input, got, want)
 		}
+	}
+}
+
+func TestValidateCacheDirUsesLegacyEnvironmentWhenUnset(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CACHE_DIR", dir)
+	if got, err := validateCacheDir("", false); got != dir || err != nil {
+		t.Fatalf("Legacy validateCacheDir() = %q, want %q", got, dir)
+	}
+}
+
+func TestValidateCacheDirUsesEnvironmentWhenUnset(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("GOMAPTOPOSTER_CACHE_DIR", dir)
+	if got, err := validateCacheDir("", false); got != dir || err != nil {
+		t.Fatalf("validateCacheDir() = %q, want %q", got, dir)
+	}
+}
+
+func TestValidateCacheDirExplicitOverridesLegacyEnvironment(t *testing.T) {
+	envDir := t.TempDir()
+	explicitDir := t.TempDir()
+	t.Setenv("CACHE_DIR", envDir)
+	if got, err := validateCacheDir(explicitDir, false); got != explicitDir || err != nil {
+		t.Fatalf("Legacy validateCacheDir() = %q, want %q", got, explicitDir)
+	}
+}
+
+func TestValidateCacheDirExplicitOverridesEnvironment(t *testing.T) {
+	envDir := t.TempDir()
+	explicitDir := t.TempDir()
+	t.Setenv("GOMAPTOPOSTER_CACHE_DIR", envDir)
+	if got, err := validateCacheDir(explicitDir, false); got != explicitDir || err != nil {
+		t.Fatalf("validateCacheDir() = %q, want %q", got, explicitDir)
+	}
+}
+
+func TestValidateFontsDirUsesEnvironmentWhenUnset(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("GOMAPTOPOSTER_FONTS_DIR", dir)
+	if got, err := validateFontsDir("", false); got != dir || err != nil {
+		t.Fatalf("SetDir() = %q, want %q", got, dir)
+	}
+}
+
+func TestValidateFontsOverridesEnvironment(t *testing.T) {
+	envDir := t.TempDir()
+	explicitDir := t.TempDir()
+	t.Setenv("GOMAPTOPOSTER_FONTS_DIR", envDir)
+	if got, err := validateFontsDir(explicitDir, false); got != explicitDir || err != nil {
+		t.Fatalf("SetDir() = %q, want %q", got, explicitDir)
 	}
 }

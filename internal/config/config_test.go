@@ -41,6 +41,28 @@ func TestLoadCommentedJSONAndSave(t *testing.T) {
 	}
 }
 
+func TestSaveAndLoadCacheAndMirrorSettings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	want := Settings{CacheDir: "/tmp/map-cache", Mirror: "europe"}
+	if err := Save(path, want, false); err != nil {
+		t.Fatal(err)
+	}
+	got, found, err := Load(path, true)
+	if err != nil || !found {
+		t.Fatalf("Load() = %#v, %v, %v", got, found, err)
+	}
+	if got.CacheDir != want.CacheDir || got.Mirror != want.Mirror {
+		t.Fatalf("settings = %#v, want %#v", got, want)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"cache_dir": "/tmp/map-cache"`) || !strings.Contains(string(data), `"mirror": "europe"`) {
+		t.Fatalf("saved settings missing new fields: %s", data)
+	}
+}
+
 func TestSaveRequiresCreateForMissingDirectory(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing", "config.json")
 	if err := Save(path, Settings{City: "Paris"}, false); err == nil {

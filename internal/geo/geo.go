@@ -40,6 +40,15 @@ func (p Projector) Project(lat, lon float64) (x, y float64) {
 	return x, y
 }
 
+// Unproject converts local meter coordinates back into latitude/longitude
+// degrees. It is the inverse of Project for geometry assembled in the local
+// projection before being passed to renderers that expect lon/lat points.
+func (p Projector) Unproject(x, y float64) (lat, lon float64) {
+	lon = p.lon0 + x/p.kx
+	lat = p.lat0 + y/metersPerDegree
+	return lat, lon
+}
+
 // Range is an inclusive [Min, Max] interval in meters.
 type Range struct {
 	Min float64

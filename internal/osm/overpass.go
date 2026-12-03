@@ -20,10 +20,32 @@ import (
 	"gomaptoposter/internal/geo"
 )
 
+var overpassURL = "https://overpass-api.de/api/interpreter"
+
 const (
-	overpassURL = "https://overpass-api.de/api/interpreter"
 	httpTimeout = 180 * time.Second
 )
+
+// add known free mirrors that don't require API key
+// from: https://wiki.openstreetmap.org/wiki/Overpass_API
+var mirrors = map[string]string{
+	"default": "https://overpass-api.de/api/interpreter",
+	"fossgis": "https://overpass-api.de/api/interpreter",
+	// Private.coffeee https://overpass.private.coffee/
+	"coffee": "https://overpass.private.coffee/api/interpreter",
+	// VK Maps https://maps.mail.ru/osm/tools/overpass/
+	"mail_ru": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+	"vk_maps": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+	// https://ovp.dresel.systems/
+	// data is segmented by continent, so need to specify correct one base on location
+	"europe":          "https://ovp.dresel.systems/api/interpreter",
+	"north_america":   "https://ovp.dresel.systems/api-na/interpreter",
+	"central_america": "https://ovp.dresel.systems/api-ca/interpreter",
+	"south_america":   "https://ovp.dresel.systems/api-sa/interpreter",
+	"asia":            "https://ovp.dresel.systems/api-as/interpreter",
+	"africa":          "https://ovp.dresel.systems/api-af/interpreter",
+	"oceania":         "https://ovp.dresel.systems/api-oc/interpreter",
+}
 
 // excludedHighways mirrors the values OSMnx's network_type="all" filter drops.
 var excludedHighways = map[string]bool{
@@ -74,6 +96,17 @@ type element struct {
 
 type overpassResponse struct {
 	Elements []element `json:"elements"`
+}
+
+func SetMirror(mirror string) error {
+	if url, ok := mirrors[mirror]; ok {
+		fmt.Printf("Setting mirror: %s: %s\n", mirror, url)
+		overpassURL = url
+		return nil
+
+	} else {
+		return fmt.Errorf("unknown mirror specified")
+	}
 }
 
 // fetch runs an Overpass query, caching the raw JSON under key.
@@ -157,15 +190,69 @@ func bboxStr(b geo.BBox) string {
 	return fmt.Sprintf("%f,%f,%f,%f", b.South, b.West, b.North, b.East)
 }
 
+func SetDir(dir string) string {
+	//fmt.Printf("Setting cache: %s\n", dir)
+	return cache.SetDir(dir)
+}
+
 func cacheKey(name string, c geo.Point, dist float64) string {
 	return fmt.Sprintf("%s_%.5f_%.5f_%.0f", name, c.Lat, c.Lon, dist)
+}
+
+func roadsQuery(bbox string) string {
+	return fmt.Sprintf("[out:json][timeout:120];way[\"highway\"](%s);"+
+		"out geom;", bbox)
+}
+
+func railsQuery(bbox string) string {
+	return fmt.Sprintf("[out:json][timeout:120];"+
+		"way[\"railway\"~\"^(disused|funicular|light_rail|miniature|monorail|narrow_gauge|rail|tram)$\"](%s);"+
+		"out geom;", bbox)
+}
+
+func waterQuery(bbox string) string {
+	return fmt.Sprintf("[out:json][timeout:120];("+
+		"way[\"natural\"~\"^(water|bay|strait|sea|ocean|harbour)$\"](%[1]s);"+
+		"relation[\"natural\"~\"^(water|bay|strait|sea|ocean|harbour)$\"](%[1]s);"+
+		"way[\"waterway\"~\"^(riverbank|canal|river|stream|ditch|drain)$\"](%[1]s);"+
+		"relation[\"waterway\"~\"^(riverbank|canal|river|stream|ditch|drain)$\"](%[1]s);"+
+		"way[\"water\"~\"^(river|stream|drain|canal|ditch)$\"](%[1]s);"+
+		"relation[\"water\"~\"^(river|stream|drain|canal|ditch)$\"](%[1]s);"+
+		"way[\"place\"~\"^(sea|ocean|bay)$\"](%[1]s);"+
+		"relation[\"place\"~\"^(sea|ocean|bay)$\"](%[1]s);"+
+		");out geom;", bbox)
+}
+
+func riverQuery(bbox string) string {
+	return fmt.Sprintf("[out:json][timeout:120];("+
+		"way[\"waterway\"~\"^(river|stream|canal|ditch|drain)$\"](%[1]s);"+
+		"relation[\"waterway\"~\"^(river|stream|canal|ditch|drain)$\"](%[1]s);"+
+		"way[\"water\"~\"^(river|stream|drain|canal|ditch)$\"](%[1]s);"+
+		"relation[\"water\"~\"^(river|stream|drain|canal|ditch)$\"](%[1]s);"+
+		");out geom;", bbox)
+}
+
+func coastlineQuery(bbox string) string {
+	return fmt.Sprintf("[out:json][timeout:120];way[\"natural\"=\"coastline\"](%s);"+
+		"out geom;", bbox)
+}
+
+func parksQuery(bbox string) string {
+	return fmt.Sprintf("[out:json][timeout:120];("+
+		"way[\"leisure\"=\"park\"](%[1]s);"+
+		"relation[\"leisure\"=\"park\"](%[1]s);"+
+		"way[\"landuse\"~\"^(grass|cemetery|village_green|vineyard|orchard|plant_nursery|meadow|nature_reserve|garden|farmland)$\"](%[1]s);"+
+		"relation[\"landuse\"~\"^(grass|cemetery|village_green|vineyard|orchard|plant_nursery|meadow|nature_reserve|garden|farmland)$\"](%[1]s);"+
+		"way[\"natural\"~\"^(fell|grassland|wood|heath|scrub)$\"](%[1]s);"+
+		"relation[\"natural\"~\"^(fell|grassland|wood|heath|scrub)$\"](%[1]s);"+
+		");out geom;", bbox)
 }
 
 // FetchRoads returns road polylines within distMeters of center, excluding the
 // non-drawable highway types that OSMnx's network_type="all" filter omits.
 func FetchRoads(center geo.Point, distMeters float64) ([]Road, error) {
 	bbox := bboxStr(geo.BBoxDegrees(center, distMeters))
-	query := fmt.Sprintf("[out:json][timeout:120];way[\"highway\"](%s);out geom;", bbox)
+	query := roadsQuery(bbox)
 
 	resp, err := fetch(cacheKey("graph", center, distMeters), query)
 	if err != nil {
@@ -193,9 +280,9 @@ func FetchRoads(center geo.Point, distMeters float64) ([]Road, error) {
 // nothing at the moment, but has ability to exclude them
 func FetchRails(center geo.Point, distMeters float64) ([]Rail, error) {
 	bbox := bboxStr(geo.BBoxDegrees(center, distMeters))
-	query := fmt.Sprintf("[out:json][timeout:120];way[\"railway\"](%s);out geom;", bbox)
+	query := railsQuery(bbox)
 
-	resp, err := fetch(cacheKey("rails", center, distMeters), query)
+	resp, err := fetch(cacheKey("rails-v1", center, distMeters), query)
 	if err != nil {
 		return nil, err
 	}
@@ -217,11 +304,12 @@ func FetchRails(center geo.Point, distMeters float64) ([]Rail, error) {
 	return rails, nil
 }
 
-// FetchWater returns water polygons (natural water/bay/strait, riverbank).
+// FetchWater returns explicitly mapped water polygons (natural water/bay/strait,
+// sea/ocean, and riverbank).
 func FetchWater(center geo.Point, distMeters float64) ([]orb.Polygon, error) {
 	bbox := bboxStr(geo.BBoxDegrees(center, distMeters))
 	query := waterQuery(bbox)
-	resp, err := fetch(cacheKey("water", center, distMeters), query)
+	resp, err := fetch(cacheKey("water-v2", center, distMeters), query)
 	if err != nil {
 		return nil, err
 	}
@@ -232,56 +320,43 @@ func FetchWater(center geo.Point, distMeters float64) ([]orb.Polygon, error) {
 func FetchRivers(center geo.Point, distMeters float64) ([]orb.LineString, error) {
 	bbox := bboxStr(geo.BBoxDegrees(center, distMeters))
 	query := riverQuery(bbox)
-	resp, err := fetch(cacheKey("rivers", center, distMeters), query)
+	resp, err := fetch(cacheKey("rivers-v1", center, distMeters), query)
 	if err != nil {
 		return nil, err
 	}
 	return riverLinesFrom(resp), nil
 }
 
+// FetchCoastline returns coastline ways within distMeters of center. Coastline
+// ways are converted into viewport water polygons separately because they are
+// open boundary lines rather than water polygons themselves.
+func FetchCoastline(center geo.Point, distMeters float64) ([]orb.LineString, error) {
+	bbox := bboxStr(geo.BBoxDegrees(center, distMeters))
+	query := coastlineQuery(bbox)
+	resp, err := fetch(cacheKey("coastline-v1", center, distMeters), query)
+	if err != nil {
+		return nil, err
+	}
+
+	lines := make([]orb.LineString, 0, len(resp.Elements))
+	for _, e := range resp.Elements {
+		if e.Type != "way" || len(e.Geometry) < 2 {
+			continue
+		}
+		lines = append(lines, toLineString(e.Geometry))
+	}
+	return lines, nil
+}
+
 // FetchParks returns park/green-space polygons (leisure park, landuse grass).
 func FetchParks(center geo.Point, distMeters float64) ([]orb.Polygon, error) {
 	bbox := bboxStr(geo.BBoxDegrees(center, distMeters))
 	query := parksQuery(bbox)
-	resp, err := fetch(cacheKey("parks", center, distMeters), query)
+	resp, err := fetch(cacheKey("parks-v2", center, distMeters), query)
 	if err != nil {
 		return nil, err
 	}
 	return polygonsFrom(resp), nil
-}
-
-func waterQuery(bbox string) string {
-	return fmt.Sprintf(
-		"[out:json][timeout:120];("+
-			"way[\"natural\"~\"^(water|bay|strait)$\"](%s);"+
-			"relation[\"natural\"~\"^(water|bay|strait)$\"](%s);"+
-			"way[\"waterway\"~\"^(riverbank|river|stream|canal|ditch|drain)$\"](%s);"+
-			"relation[\"waterway\"~\"^(riverbank|river|stream|canal|ditch|drain)$\"](%s);"+
-			"way[\"water\"~\"^(river|stream|drain|canal|ditch)$\"](%s);"+
-			"relation[\"water\"~\"^(river|stream|drain|canal|ditch)$\"](%s);"+
-			");out geom;", bbox, bbox, bbox, bbox, bbox, bbox)
-}
-
-func riverQuery(bbox string) string {
-	return fmt.Sprintf(
-		"[out:json][timeout:120];("+
-			"way[\"waterway\"~\"^(river|stream|canal|ditch|drain)$\"](%s);"+
-			"relation[\"waterway\"~\"^(river|stream|canal|ditch|drain)$\"](%s);"+
-			"way[\"water\"~\"^(river|stream|drain|canal|ditch)$\"](%s);"+
-			"relation[\"water\"~\"^(river|stream|drain|canal|ditch)$\"](%s);"+
-			");out geom;", bbox, bbox, bbox, bbox)
-}
-
-func parksQuery(bbox string) string {
-	return fmt.Sprintf(
-		"[out:json][timeout:120];("+
-			"way[\"leisure\"=\"park\"](%s);"+
-			"relation[\"leisure\"=\"park\"](%s);"+
-			"way[\"landuse\"~\"^(grass|cemetery|village_green|vineyard|orchard|plant_nursery|meadow|nature_reserve|garden|farmland)$\"](%s);"+
-			"relation[\"landuse\"~\"^(grass|cemetery|village_green|vineyard|orchard|plant_nursery|meadow|nature_reserve|garden|farmland)$\"](%s);"+
-			"way[\"natural\"~\"^(fell|grassland|wood|heath|scrub)$\"](%s);"+
-			"relation[\"natural\"~\"^(fell|grassland|wood|heath|scrub)$\"](%s);"+
-			");out geom;", bbox, bbox, bbox, bbox, bbox, bbox)
 }
 
 func toLineString(pts []llPoint) orb.LineString {

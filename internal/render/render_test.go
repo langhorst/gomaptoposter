@@ -1,13 +1,49 @@
 package render
 
 import (
+	"bytes"
+	"image"
+	"image/color"
 	"testing"
 
 	"gomaptoposter/internal/fonts"
 	"gomaptoposter/internal/geo"
 	"gomaptoposter/internal/mark"
 	"gomaptoposter/internal/theme"
+
+	"github.com/paulmach/orb"
+	"github.com/tdewolff/canvas"
+	"github.com/tdewolff/canvas/renderers"
 )
+
+func TestFillPolysPreservesOverlapsAndHoles(t *testing.T) {
+	square := func(x0, y0, x1, y1 float64) orb.Ring {
+		return orb.Ring{{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}, {x0, y0}}
+	}
+	polys := []orb.Polygon{
+		{square(0, 0, 60, 60)},
+		{square(40, 40, 100, 100)},
+		{square(0, 0, 30, 30), square(10, 10, 20, 20)},
+	}
+	c := canvas.New(100, 100)
+	fillPolys(canvas.NewContext(c), polys, color.RGBA{R: 255, A: 255}, func(lon, lat float64) (float64, float64) {
+		return lon, lat
+	})
+	var buf bytes.Buffer
+	if err := c.Write(&buf, renderers.PNG(canvas.DPI(25.4))); err != nil {
+		t.Fatal(err)
+	}
+	img, _, err := image.Decode(bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, alpha := img.At(50, 50).RGBA(); alpha == 0 {
+		t.Fatal("overlapping polygon area was not filled")
+	}
+	if _, _, _, alpha := img.At(15, 15).RGBA(); alpha != 0 {
+		t.Fatal("polygon hole was filled")
+	}
+}
 
 func TestIsLatinScript(t *testing.T) {
 	cases := []struct {
@@ -57,6 +93,20 @@ func TestResolveRouteWidth(t *testing.T) {
 		} else if err == nil {
 			t.Errorf("ResolveRouteWidth(%q) expected error, got %v", c.in, got)
 		}
+	}
+}
+
+func TestRailStrokeWidthUsesRailScale(t *testing.T) {
+	th, err := theme.Get("terracotta")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := th.WidthForRail("rail") * mmPerPt * railWidthScale
+	if got := railStrokeWidth(th, "rail"); got != want {
+		t.Fatalf("rail stroke width = %v, want %v", got, want)
+	}
+	if got := railStrokeWidth(th, "tram"); got >= th.WidthForRail("tram")*mmPerPt {
+		t.Fatalf("rail scale was not applied: got %v", got)
 	}
 }
 

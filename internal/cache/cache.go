@@ -9,13 +9,24 @@ import (
 	"strings"
 )
 
+var cacheDir = "cache"
+var isDirSet = false
+
+func SetDir(requestedDir string) string {
+	if requestedDir != "" {
+		cacheDir = requestedDir
+	}
+	isDirSet = true
+	return cacheDir
+}
+
 // Dir returns the cache directory, honoring $CACHE_DIR (default "cache"),
 // matching the Python CACHE_DIR behavior.
 func Dir() string {
-	if d := os.Getenv("CACHE_DIR"); d != "" {
-		return d
+	if !isDirSet {
+		return SetDir("")
 	}
-	return "cache"
+	return cacheDir
 }
 
 // path turns a cache key into a safe file path with a .json extension.

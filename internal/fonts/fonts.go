@@ -38,9 +38,23 @@ type LocalFont struct {
 }
 
 const (
-	cacheDir    = "fonts/cache"
-	httpTimeout = 10 * time.Second
+	defaultCacheDir    = "fonts"
+	httpTimeout        = 10 * time.Second
+	defaultGoogleFonts = "https://fonts.googleapis.com/css2"
 )
+
+var (
+	fontCacheDir        = defaultCacheDir
+	googleFontsEndpoint = defaultGoogleFonts
+	fontHTTPClient      = &http.Client{Timeout: httpTimeout}
+)
+
+func SetDir(requestedDir string) string {
+	if requestedDir != "" {
+		fontCacheDir = requestedDir
+	}
+	return fontCacheDir
+}
 
 // Load returns font faces. With an empty family (or "roboto") it loads the
 // embedded Roboto faces; otherwise it downloads the named Google Fonts family,
@@ -129,10 +143,12 @@ func ListLocal() ([]LocalFont, error) {
 	return result, nil
 }
 
+var listLocalFonts = ListLocal
+
 // FindLocal finds usable local fonts, preferring exact family matches and then
 // matching the query against family names and filenames.
 func FindLocal(query string) ([]LocalFont, error) {
-	all, err := ListLocal()
+	all, err := listLocalFonts()
 	if err != nil {
 		return nil, err
 	}
@@ -257,7 +273,7 @@ func downloadGoogleFont(family string) (*Faces, error) {
 		return nil, fmt.Errorf("no font URLs found in stylesheet")
 	}
 
-	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+	if err := os.MkdirAll(fontCacheDir, 0o755); err != nil {
 		return nil, err
 	}
 
@@ -307,7 +323,7 @@ func downloadGoogleFont(family string) (*Faces, error) {
 func loadCachedFamily(safe string) (*Faces, bool) {
 	load := func(weightKey string) *canvas.FontFamily {
 		for _, ext := range []string{"woff2", "ttf"} {
-			path := filepath.Join(cacheDir, fmt.Sprintf("%s_%s.%s", safe, weightKey, ext))
+			path := filepath.Join(fontCacheDir, fmt.Sprintf("%s_%s.%s", safe, weightKey, ext))
 			if b, err := os.ReadFile(path); err == nil {
 				if fam, err := familyFromBytes(safe+"_"+weightKey, b); err == nil {
 					return fam
@@ -343,15 +359,14 @@ func fetchGoogleCSS(family string, weights []int) (string, error) {
 	q := url.Values{}
 	q.Set("family", fmt.Sprintf("%s:wght@%s", family, strings.Join(ws, ";")))
 
-	req, err := http.NewRequest(http.MethodGet, "https://fonts.googleapis.com/css2?"+q.Encode(), nil)
+	req, err := http.NewRequest(http.MethodGet, googleFontsEndpoint+"?"+q.Encode(), nil)
 	if err != nil {
 		return "", err
 	}
 	// Mozilla UA yields woff2 (best compression); ToSFNT decodes it.
 	req.Header.Set("User-Agent", "Mozilla/5.0")
 
-	client := &http.Client{Timeout: httpTimeout}
-	resp, err := client.Do(req)
+	resp, err := fontHTTPClient.Do(req)
 	if err != nil {
 		return "", err
 	}
@@ -385,12 +400,11 @@ func loadOrDownload(safe, weightKey, fontURL string) (*canvas.FontFamily, error)
 	if strings.HasSuffix(fontURL, ".woff2") {
 		ext = "woff2"
 	}
-	path := filepath.Join(cacheDir, fmt.Sprintf("%s_%s.%s", safe, weightKey, ext))
+	path := filepath.Join(fontCacheDir, fmt.Sprintf("%s_%s.%s", safe, weightKey, ext))
 
 	b, err := os.ReadFile(path)
 	if err != nil {
-		client := &http.Client{Timeout: httpTimeout}
-		resp, derr := client.Get(fontURL)
+		resp, derr := fontHTTPClient.Get(fontURL)
 		if derr != nil {
 			return nil, derr
 		}

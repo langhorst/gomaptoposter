@@ -10,7 +10,7 @@ line (`//`) and block (`/* ... */`) comments are accepted.
 
 By default, the filename stem is derived from `name` by lowercasing it,
 replacing spaces with underscores, removing dashes and ampersands, and
-collapsing repeated underscores. Pass `--keep-filename` to `theme add` to keep
+collapsing repeated underscores. Pass `--keep-filename` to `themes add` to keep
 the source filename stem unchanged instead; a warning is shown when it
 contains suspect characters.
 
@@ -57,8 +57,8 @@ renderer uses the route flag or `#E63946`.
 }
 ```
 
-Use `gomaptoposter theme add FILE.json` to install a theme or
-`gomaptoposter theme export NAME` to export the selected theme.
+Use `gomaptoposter themes add FILE.json` to install a theme or
+`gomaptoposter themes export NAME` to export the selected theme.
 
 Both the `name` value and normalized filename must be unique within a theme
 directory. For example, `Night Run` and `Night_Run` cannot both be installed

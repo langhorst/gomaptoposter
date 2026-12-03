@@ -208,14 +208,14 @@ func (t Theme) WidthForRoad(highway string) float64 {
 func (t Theme) WidthForRail(rail string) float64 {
 	switch firstHighway(rail) {
 	case "rail", "light_rail", "narrow_gauge", "monorail":
-		return 1.4
+		return 1.2
 	case "subway":
-		return 1.2
+		return 1.1
 	case "funicular":
-		return 1.2
+		return 1.1
 	case "tram":
-		return 0.8
-	case "minature":
+		return 0.9
+	case "miniature":
 		return 0.6
 	default:
 		return 1.0

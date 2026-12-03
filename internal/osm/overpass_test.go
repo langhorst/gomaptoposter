@@ -2,7 +2,14 @@ package osm
 
 import (
 	"encoding/json"
+	"os"
+	"regexp"
+	"sort"
+	"strings"
 	"testing"
+
+	"gomaptoposter/internal/cache"
+	"gomaptoposter/internal/geo"
 )
 
 const roadsFixture = `{"elements":[
@@ -73,23 +80,234 @@ func TestRiverLines(t *testing.T) {
 	}
 }
 
-func TestFeatureQueries(t *testing.T) {
-	bbox := "1.000000,2.000000,3.000000,4.000000"
-	tests := []struct {
-		name  string
-		query string
-		want  string
-	}{
-		{"water", waterQuery(bbox), `[out:json][timeout:120];(way["natural"~"^(water|bay|strait)$"](1.000000,2.000000,3.000000,4.000000);relation["natural"~"^(water|bay|strait)$"](1.000000,2.000000,3.000000,4.000000);way["waterway"~"^(riverbank|river|stream|canal|ditch|drain)$"](1.000000,2.000000,3.000000,4.000000);relation["waterway"~"^(riverbank|river|stream|canal|ditch|drain)$"](1.000000,2.000000,3.000000,4.000000);way["water"~"^(river|stream|drain|canal|ditch)$"](1.000000,2.000000,3.000000,4.000000);relation["water"~"^(river|stream|drain|canal|ditch)$"](1.000000,2.000000,3.000000,4.000000););out geom;`},
-		{"rivers", riverQuery(bbox), `[out:json][timeout:120];(way["waterway"~"^(river|stream|canal|ditch|drain)$"](1.000000,2.000000,3.000000,4.000000);relation["waterway"~"^(river|stream|canal|ditch|drain)$"](1.000000,2.000000,3.000000,4.000000);way["water"~"^(river|stream|drain|canal|ditch)$"](1.000000,2.000000,3.000000,4.000000);relation["water"~"^(river|stream|drain|canal|ditch)$"](1.000000,2.000000,3.000000,4.000000););out geom;`},
-		{"parks", parksQuery(bbox), `[out:json][timeout:120];(way["leisure"="park"](1.000000,2.000000,3.000000,4.000000);relation["leisure"="park"](1.000000,2.000000,3.000000,4.000000);way["landuse"~"^(grass|cemetery|village_green|vineyard|orchard|plant_nursery|meadow|nature_reserve|garden|farmland)$"](1.000000,2.000000,3.000000,4.000000);relation["landuse"~"^(grass|cemetery|village_green|vineyard|orchard|plant_nursery|meadow|nature_reserve|garden|farmland)$"](1.000000,2.000000,3.000000,4.000000);way["natural"~"^(fell|grassland|wood|heath|scrub)$"](1.000000,2.000000,3.000000,4.000000);relation["natural"~"^(fell|grassland|wood|heath|scrub)$"](1.000000,2.000000,3.000000,4.000000););out geom;`},
+type querySelectorExpectation struct {
+	element string
+	key     string
+	values  []string
+	paired  bool
+}
+
+type queryContract struct {
+	name      string
+	query     string
+	selectors []querySelectorExpectation
+}
+
+func featureQueryContracts(bbox string) []queryContract {
+	return []queryContract{
+		{name: "roads", query: roadsQuery(bbox), selectors: []querySelectorExpectation{{element: "way", key: "highway"}}},
+		{name: "rails", query: railsQuery(bbox), selectors: []querySelectorExpectation{{element: "way", key: "railway", values: []string{"disused", "funicular", "light_rail", "miniature", "monorail", "narrow_gauge", "rail", "tram"}}}},
+		{name: "water", query: waterQuery(bbox), selectors: []querySelectorExpectation{
+			{element: "way", key: "natural", values: []string{"water", "bay", "strait", "sea", "ocean", "harbour"}, paired: true},
+			{element: "way", key: "waterway", values: []string{"riverbank", "canal", "river", "stream", "ditch", "drain"}, paired: true},
+			{element: "way", key: "water", values: []string{"river", "stream", "drain", "canal", "ditch"}, paired: true},
+			{element: "way", key: "place", values: []string{"sea", "ocean", "bay"}, paired: true},
+		}},
+		{name: "rivers", query: riverQuery(bbox), selectors: []querySelectorExpectation{
+			{element: "way", key: "waterway", values: []string{"river", "stream", "canal", "ditch", "drain"}, paired: true},
+			{element: "way", key: "water", values: []string{"river", "stream", "drain", "canal", "ditch"}, paired: true},
+		}},
+		{name: "coastline", query: coastlineQuery(bbox), selectors: []querySelectorExpectation{{element: "way", key: "natural", values: []string{"coastline"}}}},
+		{name: "parks", query: parksQuery(bbox), selectors: []querySelectorExpectation{
+			{element: "way", key: "leisure", values: []string{"park"}, paired: true},
+			{element: "way", key: "landuse", values: []string{"grass", "cemetery", "village_green", "vineyard", "orchard", "plant_nursery", "meadow", "nature_reserve", "garden", "farmland"}, paired: true},
+			{element: "way", key: "natural", values: []string{"fell", "grassland", "wood", "heath", "scrub"}, paired: true},
+		}},
 	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			if tc.query != tc.want {
-				t.Errorf("query = %q\nwant  %q", tc.query, tc.want)
+}
+
+func TestFeatureQueriesContainExpectedSelectors(t *testing.T) {
+	for _, contract := range featureQueryContracts("1.000000,2.000000,3.000000,4.000000") {
+		t.Run(contract.name, func(t *testing.T) {
+			selectors := parseQuerySelectors(t, contract.query)
+			for _, expected := range contract.selectors {
+				assertSelectorValues(t, selectors, expected.element, expected.key, expected.values)
+				if expected.paired {
+					assertSelectorValues(t, selectors, "relation", expected.key, expected.values)
+				}
 			}
 		})
+	}
+}
+
+func TestFeatureQueriesRejectUnexpectedSelectors(t *testing.T) {
+	for _, contract := range featureQueryContracts("1.000000,2.000000,3.000000,4.000000") {
+		t.Run(contract.name, func(t *testing.T) {
+			selectors := parseQuerySelectors(t, contract.query)
+			expected := map[string]bool{}
+			for _, selector := range contract.selectors {
+				expected[selector.element+"|"+selector.key] = true
+				if selector.paired {
+					expected["relation|"+selector.key] = true
+				}
+			}
+			for key := range selectors {
+				if !expected[key] {
+					t.Errorf("unexpected query selector %q", key)
+				}
+			}
+		})
+	}
+}
+
+func TestFetchRoadsUsesCachedResponse(t *testing.T) {
+	dir := t.TempDir()
+	oldDir := cache.Dir()
+	t.Cleanup(func() { cache.SetDir(oldDir) })
+	SetDir(dir)
+	center := geo.Point{Lat: 1, Lon: 2}
+	if err := cache.Set(cacheKey("graph", center, 100), []byte(roadsFixture)); err != nil {
+		t.Fatal(err)
+	}
+	roads, err := FetchRoads(center, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(roads) != 2 {
+		t.Fatalf("cached roads = %d, want 2", len(roads))
+	}
+}
+
+func TestFetchCoastlineUsesCachedResponse(t *testing.T) {
+	dir := t.TempDir()
+	oldDir := cache.Dir()
+	t.Cleanup(func() { cache.SetDir(oldDir) })
+	SetDir(dir)
+	center := geo.Point{Lat: 1, Lon: 2}
+	raw := `{"elements":[{"type":"way","tags":{"natural":"coastline"},"geometry":[{"lat":1,"lon":2},{"lat":1.1,"lon":2.1}]},{"type":"node","tags":{"natural":"coastline"}}]}`
+	if err := cache.Set(cacheKey("coastline-v1", center, 100), []byte(raw)); err != nil {
+		t.Fatal(err)
+	}
+	lines, err := FetchCoastline(center, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lines) != 1 || len(lines[0]) != 2 {
+		t.Fatalf("cached coastline = %+v", lines)
+	}
+}
+
+func TestSetMirrorAndCacheDir(t *testing.T) {
+	oldURL := overpassURL
+	t.Cleanup(func() { overpassURL = oldURL })
+	if err := SetMirror("europe"); err != nil {
+		t.Fatal(err)
+	}
+	if overpassURL != mirrors["europe"] {
+		t.Fatalf("overpass URL = %q, want %q", overpassURL, mirrors["europe"])
+	}
+	if err := SetMirror("missing"); err == nil {
+		t.Fatal("unknown mirror was accepted")
+	}
+	dir := t.TempDir()
+	if got := SetDir(dir); got != dir || cache.Dir() != dir {
+		t.Fatalf("cache directory = %q / %q, want %q", got, cache.Dir(), dir)
+	}
+	if _, err := os.Stat(dir); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func queryStatements(query string) (map[string]int, []string) {
+	counts := map[string]int{}
+	for _, raw := range strings.Split(query, ";") {
+		raw = strings.TrimSpace(raw)
+		if strings.HasPrefix(raw, "(") {
+			raw = strings.TrimPrefix(raw, "(")
+		}
+		statement := strings.Join(strings.Fields(raw), " ")
+		if statement == "" {
+			continue
+		}
+		if statement == ")" {
+			continue
+		}
+		counts[statement]++
+	}
+	statements := make([]string, 0, len(counts))
+	for statement := range counts {
+		statements = append(statements, statement)
+	}
+	return counts, statements
+}
+
+var selectorPattern = regexp.MustCompile(`^(way|relation)\["([^"]+)"(?:([=~])"([^"]+)")?\]\(([^)]+)\)$`)
+
+func parseQuerySelectors(t *testing.T, query string) map[string]map[string]bool {
+	t.Helper()
+	counts, statements := queryStatements(query)
+	selectors := map[string]map[string]bool{}
+	outGeom := false
+	for _, statement := range statements {
+		if counts[statement] > 1 {
+			t.Errorf("query statement repeated %d times: %q", counts[statement], statement)
+		}
+		if statement == "out geom" {
+			outGeom = true
+			continue
+		}
+		if strings.HasPrefix(statement, "[out:") {
+			continue
+		}
+		match := selectorPattern.FindStringSubmatch(statement)
+		if match == nil {
+			t.Errorf("unrecognized query selector: %q", statement)
+			continue
+		}
+		key := match[1] + "|" + match[2]
+		if _, exists := selectors[key]; exists {
+			t.Errorf("query selector group repeated: %q", key)
+		}
+		values := map[string]bool{}
+		if match[3] == "=" {
+			values[match[4]] = true
+		} else if match[3] == "~" {
+			value := strings.TrimPrefix(match[4], "^")
+			value = strings.TrimSuffix(value, "$")
+			value = strings.TrimPrefix(value, "(")
+			value = strings.TrimSuffix(value, ")")
+			for _, item := range strings.Split(value, "|") {
+				values[item] = true
+			}
+		}
+		selectors[key] = values
+	}
+	if !outGeom {
+		t.Error(`query is missing "out geom"`)
+	}
+	return selectors
+}
+
+func assertSelectorValues(t *testing.T, selectors map[string]map[string]bool, element, key string, expected []string) {
+	t.Helper()
+	actual, ok := selectors[element+"|"+key]
+	if !ok {
+		t.Errorf("query missing selector %s|%s", element, key)
+		return
+	}
+	want := map[string]bool{}
+	for _, value := range expected {
+		want[value] = true
+	}
+	missing := make([]string, 0)
+	for value := range want {
+		if !actual[value] {
+			missing = append(missing, value)
+		}
+	}
+	extra := make([]string, 0)
+	for value := range actual {
+		if !want[value] {
+			extra = append(extra, value)
+		}
+	}
+	sort.Strings(missing)
+	sort.Strings(extra)
+	if len(missing) > 0 {
+		t.Errorf("selector %s|%s is missing values: %s", element, key, strings.Join(missing, ", "))
+	}
+	if len(extra) > 0 {
+		t.Errorf("selector %s|%s has extra values: %s", element, key, strings.Join(extra, ", "))
 	}
 }
 
@@ -133,5 +351,15 @@ func TestClosedWayPolygon(t *testing.T) {
 	polys := polygonsFrom(&resp)
 	if len(polys) != 1 || len(polys[0]) != 1 {
 		t.Fatalf("expected one single-ring polygon, got %+v", polys)
+	}
+}
+
+func TestOpenWayIsExcludedFromPolygons(t *testing.T) {
+	var resp overpassResponse
+	if err := json.Unmarshal([]byte(`{"elements":[{"type":"way","geometry":[{"lat":0,"lon":0},{"lat":0,"lon":1},{"lat":1,"lon":1}]}]}`), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if polys := polygonsFrom(&resp); len(polys) != 0 {
+		t.Fatalf("open way produced polygons: %+v", polys)
 	}
 }

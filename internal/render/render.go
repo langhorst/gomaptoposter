@@ -29,7 +29,7 @@ const (
 	// roadWidthScale tunes stroke widths relative to matplotlib points. 1.0 is
 	// the direct point->mm mapping; nudge if roads look too thin/thick.
 	roadWidthScale = 1.0
-	railWidthScale = 1.25
+	railWidthScale = 0.4
 )
 
 // Params bundles everything Poster needs (mirrors create_poster's signature).
@@ -214,8 +214,11 @@ func fillPolys(ctx *canvas.Context, polys []orb.Polygon, col color.RGBA, toCanva
 	if len(polys) == 0 {
 		return
 	}
-	path := &canvas.Path{}
+	ctx.SetFillColor(col)
+	ctx.SetFillRule(canvas.EvenOdd) // outer + holes within each polygon
 	for _, poly := range polys {
+		path := &canvas.Path{}
+		rings := 0
 		for _, ring := range poly {
 			if len(ring) < 3 {
 				continue
@@ -229,11 +232,15 @@ func fillPolys(ctx *canvas.Context, polys []orb.Polygon, col color.RGBA, toCanva
 				}
 			}
 			path.Close()
+			rings++
+		}
+		if rings > 0 {
+			// Draw each feature separately so overlapping polygons remain filled.
+			// Combining all features into one EvenOdd path would turn overlaps
+			// into holes, unlike Python's per-feature polygon plotting.
+			ctx.DrawPath(0, 0, path)
 		}
 	}
-	ctx.SetFillColor(col)
-	ctx.SetFillRule(canvas.EvenOdd) // outer + holes
-	ctx.DrawPath(0, 0, path)
 	ctx.SetFillRule(canvas.NonZero)
 }
 
@@ -317,8 +324,8 @@ func drawRails(ctx *canvas.Context, rails []osm.Rail, th theme.Theme, toCanvas f
 			return "subway"
 		case "tram":
 			return "tram"
-		case "minature":
-			return "minature"
+		case "miniature":
+			return "miniature"
 		case "funicular":
 			return "funicular"
 		default:
@@ -336,7 +343,7 @@ func drawRails(ctx *canvas.Context, rails []osm.Rail, th theme.Theme, toCanvas f
 			b = &bucket{
 				path:  &canvas.Path{},
 				color: theme.ParseHex(th.ColorForRail(r.Railway)),
-				width: th.WidthForRail(r.Railway) * mmPerPt * railWidthScale,
+				width: railStrokeWidth(th, r.Railway),
 			}
 			buckets[name] = b
 		}
@@ -363,6 +370,10 @@ func drawRails(ctx *canvas.Context, rails []osm.Rail, th theme.Theme, toCanvas f
 		ctx.DrawPath(0, 0, b.path)
 	}
 	ctx.SetStroke(nil)
+}
+
+func railStrokeWidth(th theme.Theme, railway string) float64 {
+	return th.WidthForRail(railway) * mmPerPt * railWidthScale
 }
 
 // gradientFade draws a bg-colored alpha fade over the bottom or top quarter of
@@ -486,7 +497,6 @@ func write(c *canvas.Canvas, file, format string, dpi float64) error {
 	switch strings.ToLower(format) {
 	case "png":
 		// Format inferred from the .png extension; DPI passed as a render option.
-		fmt.Printf("I: %v: m: %v\n", dpi, canvas.DPI(dpi))
 		return c.WriteFile(file, renderers.PNG(canvas.DPI(dpi)))
 	case "svg":
 		return c.WriteFile(file, renderers.SVG())

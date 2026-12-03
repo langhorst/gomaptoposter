@@ -87,8 +87,8 @@ func loadSymbols() (*Catalog, error) {
 	if err != nil {
 		return nil, fmt.Errorf("reading embedded symbol header: %w", err)
 	}
-	want := []string{"Name", "Symbol", "Description", "Argument", "Alt Argument", "Group", "Spaced Name", "Decimal", "Unicode Number"}
-	if !reflectStrings(header, want) {
+	want := []string{"Name", "Symbol", "Description", "Argument", "Alt Argument", "Group"}
+	if !checkHeaders(header, want) {
 		return nil, fmt.Errorf("invalid embedded symbol header %q", header)
 	}
 	result := &Catalog{argument: map[string]Symbol{}, alt: map[string]Symbol{}}
@@ -126,16 +126,25 @@ func loadSymbols() (*Catalog, error) {
 	return result, nil
 }
 
-func reflectStrings(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
+func checkHeaders(a, b []string) bool {
+	required := make(map[string]struct{}, len(b))
+	for _, value := range b {
+		if _, exists := required[value]; exists {
 			return false
 		}
+		required[value] = struct{}{}
 	}
-	return true
+	found := make(map[string]struct{}, len(required))
+	for _, value := range a {
+		if _, wanted := required[value]; !wanted {
+			continue
+		}
+		if _, duplicate := found[value]; duplicate {
+			return false
+		}
+		found[value] = struct{}{}
+	}
+	return len(found) == len(required)
 }
 
 func splitGroups(value string) []string {
