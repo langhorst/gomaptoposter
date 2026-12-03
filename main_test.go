@@ -12,6 +12,7 @@ import (
 	"github.com/paulmach/orb"
 
 	"gomaptoposter/internal/config"
+	"gomaptoposter/internal/fonts"
 	"gomaptoposter/internal/geo"
 	"gomaptoposter/internal/mark"
 	"gomaptoposter/internal/osm"
@@ -77,6 +78,24 @@ func TestParseLatLon(t *testing.T) {
 		if math.Abs(got-c.want) > 1e-6 {
 			t.Errorf("parseLatLon(%q)=%v want %v", c.in, got, c.want)
 		}
+	}
+}
+
+func TestNormalizeActionCommandAcceptsPluralAndSingularForms(t *testing.T) {
+	tests := map[string]string{
+		"font": "fonts", "fonts": "fonts",
+		"mark": "marks", "marks": "marks",
+		"theme": "themes", "themes": "themes",
+		"setting": "settings", "settings": "settings",
+		"generate": "generate",
+	}
+	for input, want := range tests {
+		if got := normalizeActionCommand(input); got != want || !isActionCommand(input) {
+			t.Errorf("normalizeActionCommand(%q) = %q, action = %v; want %q", input, got, isActionCommand(input), want)
+		}
+	}
+	if isActionCommand("unknown") || normalizeActionCommand("unknown") != "" {
+		t.Error("unknown command was accepted")
 	}
 }
 
@@ -485,6 +504,66 @@ func TestMarkListOptionValidationAndExtendedFormats(t *testing.T) {
 				t.Errorf("%s output missing %q: %s", format, expected, output)
 			}
 		}
+	}
+}
+
+func TestFontListOutputFormatsAndTablePadding(t *testing.T) {
+	entries := []fonts.ListEntry{
+		{Name: "A", File: "%APP%/a.ttf"},
+		{Name: "Medium", File: "%CACHE%/medium.ttf"},
+		{Name: "A very long font", File: "%SYSTEM%/long.ttf"},
+		{Name: "B", File: "%SYSTEM%/b.ttf"},
+		{Name: "C", File: "%SYSTEM%/c.ttf"},
+	}
+	output, err := captureMainOutput(t, func() error { return writeFontList(entries, "table") })
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+	if len(lines) != len(entries)+1 || !strings.HasPrefix(lines[0], "Font Name") || !strings.Contains(lines[0], "File") {
+		t.Fatalf("table output = %q", output)
+	}
+	if index := strings.Index(lines[1], "%APP%"); index != len("Font Name")+1 {
+		t.Fatalf("table name was not padded to percentile width: %q (file index %d)", lines[1], index)
+	}
+
+	for _, format := range []string{"csv", "markdown"} {
+		output, err := captureMainOutput(t, func() error { return writeFontList(entries[:1], format) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(output, "Font Name") || !strings.Contains(output, "File") || !strings.Contains(output, "%APP%/a.ttf") {
+			t.Fatalf("%s output = %q", format, output)
+		}
+	}
+}
+
+func TestFontListActionOptionValidation(t *testing.T) {
+	for _, args := range [][]string{
+		{"--format", "yaml"},
+		{"--sort", "path"},
+		{"--source", "unknown"},
+		{"--search"},
+	} {
+		if err := listFontsAction(args); err == nil {
+			t.Errorf("listFontsAction(%v) accepted invalid arguments", args)
+		}
+	}
+}
+
+func TestFontListCacheDirUsesExplicitAndSavedLocations(t *testing.T) {
+	t.Setenv("GOMAPTOPOSTER_FONTS_DIR", "")
+	t.Setenv("GOMAPTOPOSTER_CONFIG_FILE", "")
+	t.Setenv("GOMAPTOPOSTER_CONFIG_DIR", "")
+	configPath := filepath.Join(t.TempDir(), "config.json")
+	if err := config.Save(configPath, config.Settings{FontsDir: "/saved/fonts"}, false); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := fontListCacheDir(configPath, ""); err != nil || got != "/saved/fonts" {
+		t.Fatalf("saved fonts directory = %q, %v", got, err)
+	}
+	if got, err := fontListCacheDir("", ""); err != nil || filepath.Base(got) != "fonts" {
+		t.Fatalf("default fonts directory = %q, %v", got, err)
 	}
 }
 

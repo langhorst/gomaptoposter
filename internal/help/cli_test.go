@@ -14,7 +14,7 @@ func TestHelpUsesRequestedCommandName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(output, "poster-tool theme list") || strings.Contains(output, "gomaptoposter theme list") {
+	if !strings.Contains(output, "poster-tool themes list") || strings.Contains(output, "poster-tool theme list") || strings.Contains(output, "gomaptoposter themes list") {
 		t.Fatalf("unexpected command-specific help: %s", output)
 	}
 
@@ -28,7 +28,7 @@ func TestHelpUsesRequestedCommandName(t *testing.T) {
 }
 
 func TestCommandHasConsistentSections(t *testing.T) {
-	for _, kind := range []string{"generate", "theme", "font", "mark", "settings"} {
+	for _, kind := range []string{"generate", "themes", "fonts", "marks", "settings"} {
 		t.Run(kind, func(t *testing.T) {
 			output, err := captureOutput(t, func() error {
 				return Command(kind, "poster-tool")
@@ -43,6 +43,16 @@ func TestCommandHasConsistentSections(t *testing.T) {
 			}
 			if strings.Contains(output, "gomaptoposter") || !strings.Contains(output, "poster-tool") {
 				t.Errorf("help output did not use supplied command name: %s", output)
+			}
+		})
+	}
+}
+
+func TestSingularHelpTopicsRemainAccepted(t *testing.T) {
+	for _, kind := range []string{"theme", "font", "mark", "setting"} {
+		t.Run(kind, func(t *testing.T) {
+			if _, err := captureOutput(t, func() error { return Command(kind, "poster-tool") }); err != nil {
+				t.Fatalf("Command(%q): %v", kind, err)
 			}
 		})
 	}

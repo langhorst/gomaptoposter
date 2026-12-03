@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -149,7 +150,7 @@ func main() {
 	}
 
 	if isActionCommand(os.Args[1]) {
-		kind := os.Args[1]
+		kind := normalizeActionCommand(os.Args[1])
 		if kind == "generate" {
 			if len(os.Args) >= 3 && (isHelpToken(os.Args[2]) || os.Args[2] == "help" || containsHelp(os.Args[3:])) {
 				if err := help.Command(kind, commandName); err != nil {
@@ -988,11 +989,23 @@ func executableName() string {
 }
 
 func isActionCommand(s string) bool {
+	return normalizeActionCommand(s) != ""
+}
+
+func normalizeActionCommand(s string) string {
 	switch s {
-	case "generate", "theme", "font", "mark", "settings":
-		return true
+	case "generate":
+		return "generate"
+	case "font", "fonts":
+		return "fonts"
+	case "mark", "marks":
+		return "marks"
+	case "theme", "themes":
+		return "themes"
+	case "setting", "settings":
+		return "settings"
 	default:
-		return false
+		return ""
 	}
 }
 
@@ -1011,41 +1024,21 @@ func containsHelp(args []string) bool {
 
 func runAction(a action) error {
 	switch a.kind {
-	case "font":
+	case "fonts":
 		if a.subcommand != "list" {
-			return fmt.Errorf("unknown font command %q", a.subcommand)
+			return fmt.Errorf("unknown fonts command %q", a.subcommand)
 		}
-		search := ""
-		for i := 0; i < len(a.args); i++ {
-			if a.args[i] == "--search" && i+1 < len(a.args) {
-				search = a.args[i+1]
-				i++
-				continue
-			}
-			return fmt.Errorf("unknown font list argument %q", a.args[i])
-		}
-		fontsFound, err := fonts.ListLocal()
-		if err != nil {
-			return err
-		}
-		search = strings.ToLower(search)
-		for _, f := range fontsFound {
-			if search != "" && !strings.Contains(strings.ToLower(f.Family), search) && !strings.Contains(strings.ToLower(filepath.Base(f.Path)), search) {
-				continue
-			}
-			fmt.Printf("%s\t%s\n", f.Family, f.Path)
-		}
-		return nil
-	case "mark":
+		return listFontsAction(a.args)
+	case "marks":
 		switch a.subcommand {
 		case "list":
 			return listMarks(a.args)
 		case "favorite":
 			return favoriteMarks(a.args)
 		default:
-			return fmt.Errorf("unknown mark command %q", a.subcommand)
+			return fmt.Errorf("unknown marks command %q", a.subcommand)
 		}
-	case "theme":
+	case "themes":
 		switch a.subcommand {
 		case "list":
 			return listThemesAction(a.args)
@@ -1054,7 +1047,7 @@ func runAction(a action) error {
 		case "export":
 			return exportTheme(a.args)
 		default:
-			return fmt.Errorf("unknown theme command %q", a.subcommand)
+			return fmt.Errorf("unknown themes command %q", a.subcommand)
 		}
 	case "settings":
 		switch a.subcommand {
@@ -1074,13 +1067,140 @@ func runAction(a action) error {
 	}
 }
 
+func listFontsAction(args []string) error {
+	opts := fonts.ListOptions{Sort: "source"}
+	outputFormat := "table"
+	configFile, configDir, explicitFontsDir := "", "", false
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if i+1 >= len(args) {
+			return fmt.Errorf("fonts list option %s requires a value", arg)
+		}
+		value := args[i+1]
+		switch arg {
+		case "--search":
+			opts.Search = value
+		case "--source":
+			opts.Sources = append(opts.Sources, fonts.Source(strings.ToLower(value)))
+		case "--format":
+			optsFormat := strings.ToLower(value)
+			if optsFormat != "table" && optsFormat != "csv" && optsFormat != "markdown" {
+				return fmt.Errorf("invalid fonts list format %q (choose table, csv, or markdown)", value)
+			}
+			outputFormat = optsFormat
+		case "--sort":
+			opts.Sort = strings.ToLower(value)
+		case "--fonts-dir":
+			opts.CacheDir = value
+			explicitFontsDir = true
+		case "--config-file":
+			configFile = value
+		case "--config-dir":
+			configDir = value
+		default:
+			return fmt.Errorf("unknown fonts list argument %q", arg)
+		}
+		i++
+	}
+	if opts.Sort != "source" && opts.Sort != "name" {
+		return fmt.Errorf("invalid fonts list sort %q (choose source or name)", opts.Sort)
+	}
+	if !explicitFontsDir {
+		dir, err := fontListCacheDir(configFile, configDir)
+		if err != nil {
+			return err
+		}
+		opts.CacheDir = dir
+	}
+	entries, err := fonts.List(opts)
+	if err != nil {
+		return err
+	}
+	return writeFontList(entries, outputFormat)
+}
+
+func fontListCacheDir(configFile, configDir string) (string, error) {
+	if value := os.Getenv("GOMAPTOPOSTER_FONTS_DIR"); value != "" {
+		return value, nil
+	}
+	path, dataDir, explicit, err := config.Paths(configFile, configDir)
+	if err != nil {
+		return "", err
+	}
+	settings, found, err := config.Load(path, explicit)
+	if err != nil {
+		return "", err
+	}
+	if found && settings.FontsDir != "" {
+		return settings.FontsDir, nil
+	}
+	return filepath.Join(dataDir, "fonts"), nil
+}
+
+func writeFontList(entries []fonts.ListEntry, outputFormat string) error {
+	fields := []string{"Font Name", "File"}
+	values := func(entry fonts.ListEntry) []string { return []string{entry.Name, entry.File} }
+	switch outputFormat {
+	case "csv":
+		writer := csv.NewWriter(os.Stdout)
+		if err := writer.Write(fields); err != nil {
+			return err
+		}
+		for _, entry := range entries {
+			if err := writer.Write(values(entry)); err != nil {
+				return err
+			}
+		}
+		writer.Flush()
+		return writer.Error()
+	case "markdown":
+		fmt.Printf("| %s | %s |\n", fields[0], fields[1])
+		fmt.Println("| --- | --- |")
+		for _, entry := range entries {
+			row := values(entry)
+			for i := range row {
+				row[i] = strings.ReplaceAll(row[i], "|", "\\|")
+			}
+			fmt.Printf("| %s | %s |\n", row[0], row[1])
+		}
+		return nil
+	default:
+		width := fontNamePercentileWidth(entries)
+		fmt.Printf("%-*s %s\n", width, fields[0], fields[1])
+		for _, entry := range entries {
+			fmt.Printf("%-*s %s\n", width, entry.Name, entry.File)
+		}
+		return nil
+	}
+}
+
+func fontNamePercentileWidth(entries []fonts.ListEntry) int {
+	width := len("Font Name")
+	if len(entries) == 0 {
+		return width
+	}
+	lengths := make([]int, len(entries))
+	for i, entry := range entries {
+		lengths[i] = len([]rune(entry.Name))
+	}
+	sort.Ints(lengths)
+	index := int(math.Ceil(float64(len(lengths)) * 0.8))
+	if index < 1 {
+		index = 1
+	}
+	if lengths[index-1] > width {
+		width = lengths[index-1]
+	}
+	return width
+}
+
 func listThemesAction(args []string) error {
 	o, err := parseThemeAction(args)
 	if err != nil {
 		return err
 	}
 	if len(o.inputs) != 0 {
-		return fmt.Errorf("theme list does not accept positional arguments")
+		return fmt.Errorf("themes list does not accept positional arguments")
 	}
 	path, dataDir, _, err := config.Paths(o.configFile, o.configDir)
 	if err != nil {
@@ -1442,7 +1562,7 @@ func listMarks(args []string) error {
 			continue
 		}
 		if i+1 >= len(args) {
-			return fmt.Errorf("mark list option %s requires a value", args[i])
+			return fmt.Errorf("marks list option %s requires a value", args[i])
 		}
 		value := args[i+1]
 		switch args[i] {
@@ -1459,7 +1579,7 @@ func listMarks(args []string) error {
 		case "--format":
 			format = strings.ToLower(value)
 			if format != "table" && format != "csv" && format != "markdown" {
-				return fmt.Errorf("invalid mark list format %q (choose table, csv, or markdown)", value)
+				return fmt.Errorf("invalid marks list format %q (choose table, csv, or markdown)", value)
 			}
 		case "--sort":
 			sortMode = value
@@ -1468,7 +1588,7 @@ func listMarks(args []string) error {
 		case "--config-dir":
 			configDir = value
 		default:
-			return fmt.Errorf("unknown mark list argument %q", args[i])
+			return fmt.Errorf("unknown marks list argument %q", args[i])
 		}
 		i++
 	}
@@ -1621,7 +1741,7 @@ func writeMarkList(rows []markListRow, format string, extended bool) error {
 
 func favoriteMarks(args []string) error {
 	if len(args) < 2 || (args[0] != "add" && args[0] != "remove") {
-		return fmt.Errorf("usage: mark favorite add|remove <symbol>...")
+		return fmt.Errorf("usage: marks favorite add|remove <symbol>...")
 	}
 	action, symbols := args[0], args[1:]
 	configFile, configDir, create := "", "", false
@@ -1782,7 +1902,7 @@ func addThemes(args []string) error {
 		return err
 	}
 	if len(o.inputs) == 0 {
-		return fmt.Errorf("theme add requires one or more files or directories")
+		return fmt.Errorf("themes add requires one or more files or directories")
 	}
 	errorCount := 0
 	warningCount := 0
@@ -1880,7 +2000,7 @@ func addThemes(args []string) error {
 	}
 	if errorCount > 0 {
 		printSummary(len(candidates), 0, 0)
-		return fmt.Errorf("theme add found %d error(s)", errorCount)
+		return fmt.Errorf("themes add found %d error(s)", errorCount)
 	}
 	dest := o.dir
 	if dest == "" {
@@ -1888,7 +2008,7 @@ func addThemes(args []string) error {
 		if err != nil {
 			reportError(fmt.Errorf("locating theme directory: %w", err))
 			printSummary(len(candidates), 0, 0)
-			return fmt.Errorf("theme add found %d error(s)", errorCount)
+			return fmt.Errorf("themes add found %d error(s)", errorCount)
 		}
 		dest = filepath.Join(dataDir, "themes")
 	}
@@ -1896,24 +2016,24 @@ func addThemes(args []string) error {
 		if o.dir != "" && !o.create {
 			reportThemeError(dest, "unknown", fmt.Errorf("theme directory does not exist (use --create)"))
 			printSummary(len(candidates), 0, 0)
-			return fmt.Errorf("theme add found %d error(s)", errorCount)
+			return fmt.Errorf("themes add found %d error(s)", errorCount)
 		}
 		if err := os.MkdirAll(dest, 0o755); err != nil {
 			reportThemeError(dest, "unknown", fmt.Errorf("creating theme directory: %w", err))
 			printSummary(len(candidates), 0, 0)
-			return fmt.Errorf("theme add found %d error(s)", errorCount)
+			return fmt.Errorf("themes add found %d error(s)", errorCount)
 		}
 	} else if err != nil {
 		reportThemeError(dest, "unknown", fmt.Errorf("checking theme directory: %w", err))
 		printSummary(len(candidates), 0, 0)
-		return fmt.Errorf("theme add found %d error(s)", errorCount)
+		return fmt.Errorf("themes add found %d error(s)", errorCount)
 	}
 	// Check the complete destination identity set before changing any files.
 	entries, err := os.ReadDir(dest)
 	if err != nil {
 		reportThemeError(dest, "unknown", fmt.Errorf("reading theme directory: %w", err))
 		printSummary(len(candidates), 0, 0)
-		return fmt.Errorf("theme add found %d error(s)", errorCount)
+		return fmt.Errorf("themes add found %d error(s)", errorCount)
 	}
 	existingNames, existingFiles := map[string]string{}, map[string]string{}
 	for _, entry := range entries {
@@ -1986,7 +2106,7 @@ func addThemes(args []string) error {
 	}
 	if errorCount > 0 {
 		printSummary(len(candidates), 0, 0)
-		return fmt.Errorf("theme add found %d error(s)", errorCount)
+		return fmt.Errorf("themes add found %d error(s)", errorCount)
 	}
 	for _, plan := range backups {
 		if err := os.Rename(plan.target, plan.backup); err != nil {
@@ -1995,7 +2115,7 @@ func addThemes(args []string) error {
 	}
 	if errorCount > 0 {
 		printSummary(len(candidates), 0, 0)
-		return fmt.Errorf("theme add found %d error(s)", errorCount)
+		return fmt.Errorf("themes add found %d error(s)", errorCount)
 	}
 	for _, c := range candidates {
 		if err := os.WriteFile(filepath.Join(dest, c.filename+".json"), c.data, 0o644); err != nil {
@@ -2004,7 +2124,7 @@ func addThemes(args []string) error {
 	}
 	if errorCount > 0 {
 		printSummary(len(candidates), 0, 0)
-		return fmt.Errorf("theme add found %d error(s)", errorCount)
+		return fmt.Errorf("themes add found %d error(s)", errorCount)
 	}
 	addedCount, existsCount := 0, 0
 	for _, c := range candidates {
@@ -2025,7 +2145,7 @@ func exportTheme(args []string) error {
 		return err
 	}
 	if len(o.inputs) != 1 {
-		return fmt.Errorf("theme export requires exactly one theme name")
+		return fmt.Errorf("themes export requires exactly one theme name")
 	}
 	dataDir, err := config.DataDir()
 	if err != nil {

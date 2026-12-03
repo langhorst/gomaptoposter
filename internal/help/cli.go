@@ -23,14 +23,14 @@ Examples:
   %[1]s --gpx run.gpx --display-city "Morning Run" --route-color "#00E5FF"
   %[1]s --list-themes
   %[1]s generate -c "New York" -C "USA"
-  %[1]s theme list
-  %[1]s theme add --create custom-theme.json
-  %[1]s theme export noir
-  %[1]s font list --search "Roboto"
-  %[1]s mark list --search arrow
-  %[1]s mark favorite add star-circle asterisk-8
+  %[1]s themes list
+  %[1]s themes add --create custom-theme.json
+  %[1]s themes export noir
+  %[1]s fonts list --search "Roboto"
+  %[1]s marks list --search arrow
+  %[1]s marks favorite add star-circle asterisk-8
   %[1]s settings show
-  %[1]s help theme
+  %[1]s help themes
 
 Options:
   --city, -c            City name (required unless --gpx)
@@ -59,6 +59,7 @@ Options:
   --display-city, -dc   Custom display name for city (i18n)
   --display-country, -dC Custom display name for country (i18n)
   --font-family         Google Fonts family name (e.g. "Noto Sans JP")
+  --fonts-dir            Cached font directory
   --format, -f          Output format: png, svg, or pdf (default: png)
   --output-dir          Existing writable poster output directory (default: posters)
   --config-file         Settings JSON file
@@ -73,28 +74,29 @@ Options:
 Actions:
   generate [poster options]
 
-  theme list [--themes-dir DIR] [--config-file FILE|--config-dir DIR]
-  theme add <file-or-directory> [--themes-dir DIR] [--overwrite] [--create] [--keep-filename]
-  theme export <name> [--output FILE] [--theme-location SOURCE]
+  themes list [--themes-dir DIR] [--config-file FILE|--config-dir DIR]
+  themes add <file-or-directory> [--themes-dir DIR] [--overwrite] [--create] [--keep-filename]
+  themes export <name> [--output FILE] [--theme-location SOURCE]
 
-  font list [--search TEXT]
+  fonts list [--search TEXT] [--source app|cache|system]...
+             [--format table|csv|markdown] [--sort source|name]
 
-  mark list [--search TEXT] [--name TEXT] [--description TEXT]
+  marks list [--search TEXT] [--name TEXT] [--description TEXT]
              [--argument TEXT] [--group TEXT] [--favorites|--recents]
              [--sort SORT] [--extended|--no-extended]
              [--format table|csv|markdown] [--config-file FILE|--config-dir DIR]
-  mark favorite add <symbol>... [--config-file FILE|--config-dir DIR] [--create]
-  mark favorite remove <symbol>... [--config-file FILE|--config-dir DIR] [--create]
+  marks favorite add <symbol>... [--config-file FILE|--config-dir DIR] [--create]
+  marks favorite remove <symbol>... [--config-file FILE|--config-dir DIR] [--create]
 
   settings save [poster options]
   settings show [--config-file FILE|--config-dir DIR]
   settings export [--output FILE] [--overwrite]
   settings delete <item>... [--config-file FILE|--config-dir DIR]
 
-  help [generate|theme|font|mark|settings]
+  help [generate|themes|fonts|marks|settings]
 
 Notes:
-  Favorite/recent mark lists enable extended columns automatically; use
+  Favorite/recent lists enable extended columns automatically; use
   --no-extended to suppress them.
 
   Distance guide:
@@ -194,68 +196,76 @@ Notes:
   The legacy flag-only form remains supported: %[1]s --city <city> --country <country>
   Use --gpx instead of --city and --country when generating from a route.
 `, command)
-	case "theme":
+	case "theme", "themes":
 		fmt.Printf(`
 Usage:
-  %[1]s theme list [options]
-  %[1]s theme add <file-or-directory>... [options]
-  %[1]s theme export <name> [options]
+  %[1]s themes list [options]
+  %[1]s themes add <file-or-directory>... [options]
+  %[1]s themes export <name> [options]
 
 Examples:
-  %[1]s theme list
-  %[1]s theme add --create custom-theme.json
-  %[1]s theme export noir > noir.json
+  %[1]s themes list
+  %[1]s themes add --create custom-theme.json
+  %[1]s themes export noir > noir.json
 
 Options:
   --config-file FILE      Settings JSON file
   --config-dir DIR        Settings directory containing config.json
   --themes-dir DIR        Additional custom theme directory
   --help, -h              Show this help
-  theme add:
+  themes add:
     --overwrite             Replace an existing theme and retain a backup
     --create                Create a missing destination directory
     --keep-filename         Keep each source filename unchanged; warn on suspect characters
-  theme export:
+  themes export:
     --output FILE           Write JSON to a new file instead of stdout
     --theme-location SOURCE Restrict lookup to cli, settings, current, os, or default
 
 Notes:
-  theme export refuses to overwrite an existing output file.
+  themes export refuses to overwrite an existing output file.
 `, command)
-	case "font":
+	case "font", "fonts":
 		fmt.Printf(`
 Usage:
-  %[1]s font list [options]
+  %[1]s fonts list [options]
 
 Examples:
-  %[1]s font list
-  %[1]s font list --search "Roboto"
+  %[1]s fonts list
+  %[1]s fonts list --search "Roboto"
 
 Options:
   --search TEXT            Filter by font family or filename
+  --source SOURCE          Include app, cache, or system fonts (repeatable)
+  --format FORMAT          Output format: table, csv, or markdown
+  --sort SORT              Sort by source or name (default: source)
+  --fonts-dir DIR          Cached font directory
+  --config-file FILE       Settings JSON file
+  --config-dir DIR         Settings directory containing config.json
   --help, -h               Show this help
 
 Notes:
   Font searches are case-insensitive and inspect both family names and filenames.
+  By default, app, cached, and system fonts are included. Source sorting orders
+  entries as app, cache, then system.
 `, command)
-	case "mark":
+	case "mark", "marks":
 		fmt.Printf(`
 Usage:
-  %[1]s mark list [options]
-  %[1]s mark favorite add <symbol>... [options]
-  %[1]s mark favorite remove <symbol>... [options]
+  %[1]s marks list [options]
+  %[1]s marks favorite add <symbol>... [options]
+  %[1]s marks favorite remove <symbol>... [options]
 
 Examples:
-  %[1]s mark list --search arrow
-  %[1]s mark list --favorites --format markdown
-  %[1]s mark favorite add star-circle asterisk-8 --create
-  %[1]s mark favorite remove star-circle
+  %[1]s marks list --search arrow
+  %[1]s marks list --favorites --format markdown
+  %[1]s marks favorite add star-circle asterisk-8 --create
+  %[1]s marks favorite remove star-circle
 
 Options:
   --config-file FILE      Settings JSON file
   --config-dir DIR        Settings directory containing config.json
   --help, -h              Show this help
-  mark list:
+  marks list:
     --search TEXT           Search name, description, argument, or groups
     --name TEXT             Filter by symbol name
     --description TEXT      Filter by description
@@ -268,7 +278,7 @@ Options:
     --extended              Include favorite and recent usage columns
     --no-extended           Suppress extended columns
     --format FORMAT         Output format: table, csv, or markdown
-  mark favorite add/remove:
+  marks favorite add/remove:
     <symbol>...             One or more symbol names or aliases
     --create                Create a missing settings directory
 
@@ -276,7 +286,7 @@ Notes:
   Favorite and recent lists enable extended columns automatically.
   Use --no-extended to suppress those columns.
 `, command)
-	case "settings":
+	case "setting", "settings":
 		fmt.Printf(`
 Usage:
   %[1]s settings save [generation options]
