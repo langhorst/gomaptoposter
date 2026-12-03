@@ -12,11 +12,9 @@ import (
 var cacheDir = "cache"
 var isDirSet = false
 
-func SetDir(requestedCacheDir string) string {
-	if requestedCacheDir != "" {
-		cacheDir = requestedCacheDir
-	} else if d := os.Getenv("CACHE_DIR"); d != "" {
-		cacheDir = d
+func SetDir(requestedDir string) string {
+	if requestedDir != "" {
+		cacheDir = requestedDir
 	}
 	isDirSet = true
 	return cacheDir

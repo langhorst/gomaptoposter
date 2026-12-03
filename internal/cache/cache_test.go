@@ -31,22 +31,3 @@ func TestSetDirExplicitAndCacheRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 }
-
-func TestSetDirUsesEnvironmentWhenUnset(t *testing.T) {
-	isolateCacheState(t)
-	dir := t.TempDir()
-	t.Setenv("CACHE_DIR", dir)
-	if got := Dir(); got != dir {
-		t.Fatalf("Dir() = %q, want %q", got, dir)
-	}
-}
-
-func TestSetDirExplicitOverridesEnvironment(t *testing.T) {
-	isolateCacheState(t)
-	envDir := t.TempDir()
-	explicitDir := t.TempDir()
-	t.Setenv("CACHE_DIR", envDir)
-	if got := SetDir(explicitDir); got != explicitDir {
-		t.Fatalf("SetDir() = %q, want %q", got, explicitDir)
-	}
-}

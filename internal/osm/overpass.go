@@ -190,8 +190,8 @@ func bboxStr(b geo.BBox) string {
 	return fmt.Sprintf("%f,%f,%f,%f", b.South, b.West, b.North, b.East)
 }
 
-func SetCacheDir(dir string) string {
-	fmt.Printf("Setting cache: %s\n", dir)
+func SetDir(dir string) string {
+	//fmt.Printf("Setting cache: %s\n", dir)
 	return cache.SetDir(dir)
 }
 

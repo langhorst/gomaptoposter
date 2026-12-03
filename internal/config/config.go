@@ -35,6 +35,7 @@ type Settings struct {
 	RouteWidth      string   `json:"route_width,omitempty"`
 	OutputDir       string   `json:"output_dir,omitempty"`
 	CacheDir        string   `json:"cache_dir,omitempty"`
+	FontsDir        string   `json:"fonts_dir,omitempty"`
 	FavoriteSymbols []string `json:"favorite_symbols,omitempty"`
 	Mirror          string   `json:"mirror,omitempty"`
 }
