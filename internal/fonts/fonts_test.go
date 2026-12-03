@@ -11,6 +11,15 @@ import (
 	"gomaptoposter/assets"
 )
 
+func isolateCacheState(t *testing.T) {
+	t.Helper()
+	oldDir := fontCacheDir
+	t.Cleanup(func() {
+		fontCacheDir = oldDir
+	})
+	fontCacheDir = "fonts"
+}
+
 func TestClosestWeightURL(t *testing.T) {
 	tests := []struct {
 		name       string

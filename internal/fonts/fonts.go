@@ -38,7 +38,7 @@ type LocalFont struct {
 }
 
 const (
-	defaultCacheDir    = "fonts/cache"
+	defaultCacheDir    = "fonts"
 	httpTimeout        = 10 * time.Second
 	defaultGoogleFonts = "https://fonts.googleapis.com/css2"
 )
@@ -48,6 +48,13 @@ var (
 	googleFontsEndpoint = defaultGoogleFonts
 	fontHTTPClient      = &http.Client{Timeout: httpTimeout}
 )
+
+func SetDir(requestedDir string) string {
+	if requestedDir != "" {
+		fontCacheDir = requestedDir
+	}
+	return fontCacheDir
+}
 
 // Load returns font faces. With an empty family (or "roboto") it loads the
 // embedded Roboto faces; otherwise it downloads the named Google Fonts family,

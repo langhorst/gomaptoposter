@@ -154,7 +154,7 @@ func TestFetchRoadsUsesCachedResponse(t *testing.T) {
 	dir := t.TempDir()
 	oldDir := cache.Dir()
 	t.Cleanup(func() { cache.SetDir(oldDir) })
-	SetCacheDir(dir)
+	SetDir(dir)
 	center := geo.Point{Lat: 1, Lon: 2}
 	if err := cache.Set(cacheKey("graph", center, 100), []byte(roadsFixture)); err != nil {
 		t.Fatal(err)
@@ -172,7 +172,7 @@ func TestFetchCoastlineUsesCachedResponse(t *testing.T) {
 	dir := t.TempDir()
 	oldDir := cache.Dir()
 	t.Cleanup(func() { cache.SetDir(oldDir) })
-	SetCacheDir(dir)
+	SetDir(dir)
 	center := geo.Point{Lat: 1, Lon: 2}
 	raw := `{"elements":[{"type":"way","tags":{"natural":"coastline"},"geometry":[{"lat":1,"lon":2},{"lat":1.1,"lon":2.1}]},{"type":"node","tags":{"natural":"coastline"}}]}`
 	if err := cache.Set(cacheKey("coastline-v1", center, 100), []byte(raw)); err != nil {
@@ -200,7 +200,7 @@ func TestSetMirrorAndCacheDir(t *testing.T) {
 		t.Fatal("unknown mirror was accepted")
 	}
 	dir := t.TempDir()
-	if got := SetCacheDir(dir); got != dir || cache.Dir() != dir {
+	if got := SetDir(dir); got != dir || cache.Dir() != dir {
 		t.Fatalf("cache directory = %q / %q, want %q", got, cache.Dir(), dir)
 	}
 	if _, err := os.Stat(dir); err != nil {

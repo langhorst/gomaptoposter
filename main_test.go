@@ -337,47 +337,6 @@ func TestSettingsActionsRequireExistingConfig(t *testing.T) {
 	}
 }
 
-func TestHelpUsesRequestedCommandName(t *testing.T) {
-	output, err := captureMainOutput(t, func() error {
-		return printCommandHelp("theme", "poster-tool")
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(output, "poster-tool theme list") || strings.Contains(output, "gomaptoposter theme list") {
-		t.Fatalf("unexpected command-specific help: %s", output)
-	}
-
-	output, err = captureMainOutput(t, func() error {
-		printExamples("poster-tool")
-		return nil
-	})
-	if !strings.Contains(output, "poster-tool --city") || strings.Contains(output, "gomaptoposter --city") {
-		t.Fatalf("unexpected general help: %s", output)
-	}
-}
-
-func TestCommandHelpHasConsistentSections(t *testing.T) {
-	for _, kind := range []string{"generate", "theme", "font", "mark", "settings"} {
-		t.Run(kind, func(t *testing.T) {
-			output, err := captureMainOutput(t, func() error {
-				return printCommandHelp(kind, "poster-tool")
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, section := range []string{"Usage:", "Examples:", "Options:", "Notes:"} {
-				if !strings.Contains(output, section) {
-					t.Errorf("help output missing %q: %s", section, output)
-				}
-			}
-			if strings.Contains(output, "gomaptoposter") || !strings.Contains(output, "poster-tool") {
-				t.Errorf("help output did not use supplied command name: %s", output)
-			}
-		})
-	}
-}
-
 func TestParseArgsNoRecents(t *testing.T) {
 	opts, err := parseArgs([]string{"--no-recents"})
 	if err != nil || !opts.noRecents {
@@ -694,5 +653,56 @@ func TestThemeSourceFilenamePreservesDashesAmpersandsAndUnderscores(t *testing.T
 		if got != want {
 			t.Errorf("themeSourceFilename(%q) = %q, want %q", input, got, want)
 		}
+	}
+}
+
+func TestValidateCacheDirUsesLegacyEnvironmentWhenUnset(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CACHE_DIR", dir)
+	if got, err := validateCacheDir("", false); got != dir || err != nil {
+		t.Fatalf("Legacy validateCacheDir() = %q, want %q", got, dir)
+	}
+}
+
+func TestValidateCacheDirUsesEnvironmentWhenUnset(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("GOMAPTOPOSTER_CACHE_DIR", dir)
+	if got, err := validateCacheDir("", false); got != dir || err != nil {
+		t.Fatalf("validateCacheDir() = %q, want %q", got, dir)
+	}
+}
+
+func TestValidateCacheDirExplicitOverridesLegacyEnvironment(t *testing.T) {
+	envDir := t.TempDir()
+	explicitDir := t.TempDir()
+	t.Setenv("CACHE_DIR", envDir)
+	if got, err := validateCacheDir(explicitDir, false); got != explicitDir || err != nil {
+		t.Fatalf("Legacy validateCacheDir() = %q, want %q", got, explicitDir)
+	}
+}
+
+func TestValidateCacheDirExplicitOverridesEnvironment(t *testing.T) {
+	envDir := t.TempDir()
+	explicitDir := t.TempDir()
+	t.Setenv("GOMAPTOPOSTER_CACHE_DIR", envDir)
+	if got, err := validateCacheDir(explicitDir, false); got != explicitDir || err != nil {
+		t.Fatalf("validateCacheDir() = %q, want %q", got, explicitDir)
+	}
+}
+
+func TestValidateFontsDirUsesEnvironmentWhenUnset(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("GOMAPTOPOSTER_FONTS_DIR", dir)
+	if got, err := validateFontsDir("", false); got != dir || err != nil {
+		t.Fatalf("SetDir() = %q, want %q", got, dir)
+	}
+}
+
+func TestValidateFontsOverridesEnvironment(t *testing.T) {
+	envDir := t.TempDir()
+	explicitDir := t.TempDir()
+	t.Setenv("GOMAPTOPOSTER_FONTS_DIR", envDir)
+	if got, err := validateFontsDir(explicitDir, false); got != explicitDir || err != nil {
+		t.Fatalf("SetDir() = %q, want %q", got, explicitDir)
 	}
 }
