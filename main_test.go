@@ -601,6 +601,18 @@ func TestParseArgsMarks(t *testing.T) {
 	}
 }
 
+func TestOutputFilenameAtUsesSharedTimestamp(t *testing.T) {
+	timestamp := time.Date(2026, time.December, 3, 14, 15, 16, 0, time.UTC)
+	first := outputFilenameAt("posters", "New York", "terracotta", "extra", "png", timestamp)
+	second := outputFilenameAt("posters", "New York", "noir", "extra", "png", timestamp)
+	if !strings.HasSuffix(first, "new_york_terracotta-extra-20261203_141516.png") {
+		t.Fatalf("unexpected first output filename: %s", first)
+	}
+	if !strings.HasSuffix(second, "new_york_noir-extra-20261203_141516.png") {
+		t.Fatalf("unexpected second output filename: %s", second)
+	}
+}
+
 func TestAddThemesReportsAllInputErrorsBeforeWriting(t *testing.T) {
 	inputDir := t.TempDir()
 	destDir := filepath.Join(t.TempDir(), "themes")
