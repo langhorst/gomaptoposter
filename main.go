@@ -495,6 +495,7 @@ func run(opts options, themesToGen []theme.Ref, settingsPath string, createRecen
 	for _, ref := range themesToGen {
 		nameCounts[ref.Name]++
 	}
+	outputTimestamp := time.Now()
 	for _, ref := range themesToGen {
 		name := ref.Name
 		th := ref.Theme
@@ -504,7 +505,10 @@ func run(opts options, themesToGen []theme.Ref, settingsPath string, createRecen
 		if nameCounts[name] > 1 {
 			fileTheme += "_" + string(ref.Source)
 		}
-		out := outputFilename(opts.outputDir, firstNonEmpty(opts.city, displayCity), fileTheme, opts.format)
+
+		nameExtra := fmt.Sprintf("%vd-%vw-%vh-%vq", opts.distance, w, h, opts.quality)
+
+		out := outputFilenameAt(opts.outputDir, firstNonEmpty(opts.city, displayCity), fileTheme, nameExtra, opts.format, outputTimestamp)
 		fmt.Printf("Rendering %s...\n", out)
 
 		params := render.Params{
@@ -569,12 +573,16 @@ func recordRecentUsage(marks []mark.Mark, center geo.Point, settingsPath string,
 	return store.Save(recentPath, create)
 }
 
-func outputFilename(dir, city, themeName, format string) string {
+func outputFilename(dir, city, themeName, details, format string) string {
+	return outputFilenameAt(dir, city, themeName, details, format, time.Now())
+}
+
+func outputFilenameAt(dir, city, themeName, details, format string, timestamp time.Time) string {
 	if dir == "" {
 		dir = postersDir
 	}
-	slug := strings.ToLower(strings.ReplaceAll(city, " ", "_"))
-	name := fmt.Sprintf("%s_%s_%s.%s", slug, themeName, timestamp.Format("20060102_150405"), strings.ToLower(format))
+	slug := strings.ToLower(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(city, " ", "_"), ",_", "-"), ",", "-"))
+	name := fmt.Sprintf("%s_%s-%s-%s.%s", slug, themeName, details, timestamp.Format("20060102_150405"), strings.ToLower(format))
 	return filepath.Join(dir, name)
 }
 
