@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"io"
 	"math"
 	"os"
@@ -650,6 +651,113 @@ func TestAddThemesReportsAllInputErrorsBeforeWriting(t *testing.T) {
 	}
 	if _, statErr := os.Stat(filepath.Join(destDir, "valid.json")); !os.IsNotExist(statErr) {
 		t.Fatalf("valid theme was written despite input errors: %v", statErr)
+	}
+}
+
+func testThemeJSON(name, description string) []byte {
+	return []byte(fmt.Sprintf(`{
+  "name": %q,
+  "description": %q,
+  "bg": "#000000",
+  "text": "#ffffff",
+  "gradient_color": "#000000",
+  "water": "#000000",
+  "parks": "#000000",
+  "road_motorway": "#000000",
+  "road_primary": "#000000",
+  "road_secondary": "#000000",
+  "road_tertiary": "#000000",
+  "road_residential": "#000000",
+  "road_default": "#000000"
+}`, name, description))
+}
+
+func TestAddThemesIgnoreContinuesWithValidSources(t *testing.T) {
+	inputDir, destDir := t.TempDir(), filepath.Join(t.TempDir(), "themes")
+	if err := os.WriteFile(filepath.Join(inputDir, "bad.json"), []byte(`{"name":"bad","bg":"invalid"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(inputDir, "good.json"), testThemeJSON("good", "valid"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	output, err := captureMainOutput(t, func() error {
+		return addThemes([]string{inputDir, "--themes-dir", destDir, "--create", "--ignore"})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output, "bad.json (bad): invalid theme") || !strings.Contains(output, "(ignored)") {
+		t.Fatalf("missing ignored validation output: %s", output)
+	}
+	if !strings.Contains(output, "good: added") || !strings.Contains(output, "ignored=1") {
+		t.Fatalf("missing valid result or ignored summary: %s", output)
+	}
+	if _, err := os.Stat(filepath.Join(destDir, "good.json")); err != nil {
+		t.Fatalf("valid theme was not added: %v", err)
+	}
+}
+
+func TestAddThemesDuplicateModesUseSemanticContent(t *testing.T) {
+	destDir, inputDir := t.TempDir(), t.TempDir()
+	existing := testThemeJSON("same", "original")
+	if err := os.WriteFile(filepath.Join(destDir, "same.json"), existing, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// The order differs, but canonical JSON should recognize this as equal.
+	reordered := []byte(`{"road_default":"#000000","road_residential":"#000000","road_tertiary":"#000000","road_secondary":"#000000","road_primary":"#000000","road_motorway":"#000000","parks":"#000000","water":"#000000","gradient_color":"#000000","text":"#ffffff","bg":"#000000","description":"original","name":"same"}`)
+	input := filepath.Join(inputDir, "incoming.json")
+	if err := os.WriteFile(input, reordered, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	output, err := captureMainOutput(t, func() error { return addThemes([]string{input, "--themes-dir", destDir}) })
+	if err != nil || !strings.Contains(output, "same: exists") {
+		t.Fatalf("semantic duplicate should exist, err=%v output=%s", err, output)
+	}
+
+	changed := testThemeJSON("same", "changed")
+	if err := os.WriteFile(input, changed, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	output, err = captureMainOutput(t, func() error { return addThemes([]string{input, "--themes-dir", destDir, "--keep", "--diff"}) })
+	if err == nil || !strings.Contains(output, "Difference:") || !strings.Contains(output, "duplicate theme name") {
+		t.Fatalf("keep should report duplicate and diff, err=%v output=%s", err, output)
+	}
+	content, readErr := os.ReadFile(filepath.Join(destDir, "same.json"))
+	if readErr != nil || string(content) != string(existing) {
+		t.Fatalf("keep changed existing theme: %v", readErr)
+	}
+
+	output, err = captureMainOutput(t, func() error { return addThemes([]string{input, "--themes-dir", destDir, "--overwrite", "--diff"}) })
+	if err != nil || !strings.Contains(output, "Difference:") {
+		t.Fatalf("overwrite should report diff and succeed, err=%v output=%s", err, output)
+	}
+	content, readErr = os.ReadFile(filepath.Join(destDir, "same.json"))
+	if readErr != nil || string(content) != string(changed) {
+		t.Fatalf("overwrite did not replace existing theme: %v", readErr)
+	}
+	backups, globErr := filepath.Glob(filepath.Join(destDir, "same.*.json"))
+	if globErr != nil || len(backups) != 1 {
+		t.Fatalf("overwrite backup count = %d, err=%v; files=%v", len(backups), globErr, backups)
+	}
+	backupContent, readErr := os.ReadFile(backups[0])
+	if readErr != nil || string(backupContent) != string(existing) {
+		t.Fatalf("overwrite backup did not preserve old content: %v", readErr)
+	}
+	output, err = captureMainOutput(t, func() error {
+		return addThemes([]string{input, "--themes-dir", destDir, "--quiet"})
+	})
+	if err != nil || strings.Contains(output, "same: exists") || !strings.Contains(output, "Summary: added=0, exists=1") {
+		t.Fatalf("quiet should suppress only the exists result, err=%v output=%s", err, output)
+	}
+}
+
+func TestParseThemeActionDuplicateModes(t *testing.T) {
+	opts, err := parseThemeAction([]string{"--ignore", "--keep", "--diff", "--quiet"})
+	if err != nil || !opts.ignore || !opts.keep || !opts.diff || !opts.quiet {
+		t.Fatalf("parsed theme add options = %#v, err=%v", opts, err)
+	}
+	if _, err := parseThemeAction([]string{"--keep", "--overwrite"}); err == nil {
+		t.Fatal("expected --keep and --overwrite conflict")
 	}
 }
 

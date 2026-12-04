@@ -58,7 +58,11 @@ renderer uses the route flag or `#E63946`.
 ```
 
 Use `gomaptoposter themes add FILE.json` to install a theme or
-`gomaptoposter themes export NAME` to export the selected theme.
+`gomaptoposter themes export NAME` to export the selected theme. Use
+`--ignore` to skip invalid source files, `--keep` to retain an existing
+same-name theme, or `--overwrite` to replace it. Add `--diff` to show the
+semantic JSON differences for duplicate names, or `--quiet` to suppress
+successful existing-theme result lines.
 
 Both the `name` value and normalized filename must be unique within a theme
 directory. For example, `Night Run` and `Night_Run` cannot both be installed

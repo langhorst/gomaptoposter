@@ -130,3 +130,37 @@ func TestMarkColorFields(t *testing.T) {
 		t.Error(errorf)
 	}
 }
+
+func TestCanonicalJSONIgnoresObjectOrderAndComments(t *testing.T) {
+	left := []byte(`{
+  // formatting differs
+  "name": "sample",
+  "colors": {"water": "#fff", "parks": "#000"}
+}`)
+	right := []byte(`{"colors":{"parks":"#000","water":"#fff"},"name":"sample"}`)
+	gotLeft, err := CanonicalJSON(left)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotRight, err := CanonicalJSON(right)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(gotLeft) != string(gotRight) {
+		t.Fatalf("canonical JSON differs for reordered objects: %s != %s", gotLeft, gotRight)
+	}
+}
+
+func TestCanonicalJSONDetectsContentChanges(t *testing.T) {
+	base, err := CanonicalJSON([]byte(`{"name":"sample","value":"one"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed, err := CanonicalJSON([]byte(`{"name":"sample","value":"two"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(base) == string(changed) {
+		t.Fatal("canonical JSON did not preserve changed values")
+	}
+}

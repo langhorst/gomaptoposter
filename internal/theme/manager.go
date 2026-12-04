@@ -225,6 +225,21 @@ func ValidateBytes(data []byte) (Theme, string, error) {
 	return t, filename, err
 }
 
+// CanonicalJSON strips supported comments and returns deterministic JSON for
+// semantic comparisons. Object key order and formatting do not affect the
+// result; array order and values remain significant.
+func CanonicalJSON(data []byte) ([]byte, error) {
+	clean, err := stripComments(data)
+	if err != nil {
+		return nil, err
+	}
+	var value interface{}
+	if err := json.Unmarshal(clean, &value); err != nil {
+		return nil, err
+	}
+	return json.Marshal(value)
+}
+
 func parseTheme(data []byte, filename string, custom bool) (Theme, error) {
 	clean, err := stripComments(data)
 	if err != nil {
