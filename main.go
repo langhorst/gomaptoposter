@@ -123,6 +123,7 @@ func (osmMapDataFetcher) FetchRails(c geo.Point, d float64) ([]osm.Rail, error) 
 }
 
 var qualityValues = map[string]float64{
+	"web":      72,
 	"low":      150,
 	"standard": 300,
 	"high":     600,
