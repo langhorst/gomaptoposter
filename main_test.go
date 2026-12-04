@@ -215,6 +215,7 @@ func TestParseArgsQualityValues(t *testing.T) {
 		{name: "standard", args: []string{"--quality", "standard"}, want: 300},
 		{name: "short", args: []string{"-q", "high"}, want: 600},
 		{name: "inline", args: []string{"--quality=ultra"}, want: 900},
+		{name: "standweb", args: []string{"--quality", "web"}, want: 72},
 	}
 
 	for _, tt := range tests {
