@@ -75,7 +75,7 @@ Actions:
   generate [poster options]
 
   themes list [--themes-dir DIR] [--config-file FILE|--config-dir DIR]
-  themes add <file-or-directory> [--themes-dir DIR] [--overwrite] [--create] [--keep-filename]
+  themes add <file-or-directory> [--themes-dir DIR] [--ignore] [--keep|--overwrite] [--diff] [--quiet] [--create] [--keep-filename]
   themes export <name> [--output FILE] [--theme-location SOURCE]
 
   fonts list [--search TEXT] [--source app|cache|system]...
@@ -214,7 +214,11 @@ Options:
   --themes-dir DIR        Additional custom theme directory
   --help, -h              Show this help
   themes add:
+    --ignore                Report invalid source files and continue with valid themes
+    --keep                  Keep an existing same-name theme and report the duplicate
     --overwrite             Replace an existing theme and retain a backup
+    --diff                  Show differences for duplicate theme names
+    --quiet                 Suppress successful existing-theme result lines
     --create                Create a missing destination directory
     --keep-filename         Keep each source filename unchanged; warn on suspect characters
   themes export:
