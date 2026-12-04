@@ -140,7 +140,7 @@ func (t Theme) ColorForRail(rail string) string {
 	if t.RailDefault != "" {
 		return t.RailDefault
 	} else {
-		return t.RoadMotorway
+		return t.RoadResidential
 	}
 }
 
