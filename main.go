@@ -218,8 +218,13 @@ func main() {
 	}
 
 	resolver := makeResolver(opts, settingsPath, dataDir)
+	requested, sourceErr := sourceFromString(opts.themeLocation)
+	if sourceErr != nil {
+		fmt.Printf("Error: %v\n", sourceErr)
+		os.Exit(1)
+	}
 	if opts.listThemes {
-		listThemes(resolver)
+		listThemes(resolver, requested)
 		return
 	}
 
@@ -269,7 +274,7 @@ func main() {
 		opts.fontsDir = fontsDir
 	}
 
-	available, err := resolver.List()
+	available, err := resolver.ListAt(requested)
 	if err != nil || len(available) == 0 {
 		fmt.Println("No themes found.")
 		os.Exit(1)
@@ -277,17 +282,12 @@ func main() {
 
 	var themesToGen []theme.Ref
 	if opts.allThemes {
-		themesToGen, err = resolver.ListAll()
+		themesToGen, err = resolver.ListAllAt(requested)
 		if err != nil {
 			fmt.Printf("Error listing themes: %v\n", err)
 			os.Exit(1)
 		}
 	} else {
-		requested, sourceErr := sourceFromString(opts.themeLocation)
-		if sourceErr != nil {
-			fmt.Printf("Error: %v\n", sourceErr)
-			os.Exit(1)
-		}
 		ref, findErr := resolver.Find(opts.theme, requested)
 		if findErr != nil {
 			fmt.Printf("Error: Theme '%s' not found.\n", opts.theme)
@@ -1220,7 +1220,11 @@ func listThemesAction(args []string) error {
 	if o.configDir != "" || os.Getenv("GOMAPTOPOSTER_CONFIG_DIR") != "" {
 		r.Settings = filepath.Join(filepath.Dir(path), "themes")
 	}
-	listThemes(r)
+	requested, err := sourceFromString(o.location)
+	if err != nil {
+		return err
+	}
+	listThemes(r, requested)
 	return nil
 }
 
@@ -2368,8 +2372,8 @@ func parseLatLon(s string) (float64, error) {
 	return sign * (deg + min/60 + sec/3600), nil
 }
 
-func listThemes(resolver theme.Resolver) {
-	refs, err := resolver.List()
+func listThemes(resolver theme.Resolver, requested theme.Source) {
+	refs, err := resolver.ListAt(requested)
 	if err != nil || len(refs) == 0 {
 		fmt.Println("No themes found.")
 		return

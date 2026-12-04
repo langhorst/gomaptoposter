@@ -107,9 +107,18 @@ func (r Resolver) Find(name string, requested Source) (Ref, error) {
 
 // List returns one entry per theme name, retaining the highest-precedence match.
 func (r Resolver) List() ([]Ref, error) {
+	return r.ListAt("")
+}
+
+// ListAt returns one entry per theme name from the requested source, retaining
+// the highest-precedence match when no source is requested.
+func (r Resolver) ListAt(requested Source) ([]Ref, error) {
 	seen := map[string]bool{}
 	var refs []Ref
 	for _, item := range r.dirs() {
+		if requested != "" && requested != item.source {
+			continue
+		}
 		if item.dir == "" {
 			continue
 		}
@@ -136,6 +145,9 @@ func (r Resolver) List() ([]Ref, error) {
 			refs = append(refs, ref)
 		}
 	}
+	if requested != "" && requested != SourceDefault {
+		return refs, nil
+	}
 	names, err := List()
 	if err != nil {
 		return nil, err
@@ -157,8 +169,17 @@ func (r Resolver) List() ([]Ref, error) {
 // ListAll returns every valid theme entry from every source. It is used by
 // --all-themes so same-name themes can be rendered with source-qualified names.
 func (r Resolver) ListAll() ([]Ref, error) {
+	return r.ListAllAt("")
+}
+
+// ListAllAt returns every valid theme entry from the requested source. With no
+// source requested, it returns every entry from every source.
+func (r Resolver) ListAllAt(requested Source) ([]Ref, error) {
 	var refs []Ref
 	for _, item := range r.dirs() {
+		if requested != "" && requested != item.source {
+			continue
+		}
 		if item.dir == "" {
 			continue
 		}
@@ -180,6 +201,9 @@ func (r Resolver) ListAll() ([]Ref, error) {
 			}
 			refs = append(refs, ref)
 		}
+	}
+	if requested != "" && requested != SourceDefault {
+		return refs, nil
 	}
 	defaults, err := List()
 	if err != nil {

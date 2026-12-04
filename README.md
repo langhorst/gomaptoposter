@@ -171,7 +171,7 @@ Available action arguments are:
 
 ```text
 generate [poster options]
-themes list [--themes-dir DIR] [--config-file FILE|--config-dir DIR]
+themes list [--themes-dir DIR] [--config-file FILE|--config-dir DIR] [--theme-location SOURCE]
 themes add <file-or-directory> [--themes-dir DIR] [--ignore] [--keep|--overwrite] [--diff] [--quiet] [--create] [--keep-filename]
 themes export <name> [--output FILE] [--theme-location SOURCE]
 fonts list [--search TEXT] [--source app|cache|system]...
@@ -233,7 +233,7 @@ checks both argument fields.
 | `--save-settings` | | | Save effective settings as two-space JSON |
 | `--create` | | | Allow creation of explicitly selected settings/theme paths |
 | `--themes-dir` | | — | Additional custom theme directory |
-| `--theme-location` | | — | Restrict lookup to `cli`, `settings`, `current`, `os`, or `default` |
+| `--theme-location` | | — | Restrict theme listing, lookup, or `--all-themes` generation to `cli`, `settings`, `current`, `os`, or `default` |
 | `--no-recents` | | | Do not record symbols used by this generation |
 | `--help` | `-h` | | Show command usage and options |
 
