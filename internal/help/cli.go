@@ -49,7 +49,7 @@ Options:
   --latitude, -lat      Override latitude center point
   --longitude, -long    Override longitude center point
   --country-label       Override country text displayed on poster
-  --theme, -t           Theme filename stem (default: terracotta)
+  --theme, -t           Theme filename stem; repeat for multiple themes (default: terracotta)
   --all-themes          Generate posters for all themes
   --distance, -d        Map radius in meters (default: 18000)
   --width, -W           Image width in inches (default: 12, max: 20)
@@ -151,7 +151,7 @@ Options:
   --latitude, -lat       Override latitude center point
   --longitude, -long     Override longitude center point
   --country-label        Override country text displayed on the poster
-  --theme, -t            Theme filename stem (default: terracotta)
+  --theme, -t            Theme filename stem; repeat for multiple themes (default: terracotta)
   --all-themes           Generate posters for all themes
   --distance, -d         Map radius in meters (default: 18000)
   --width, -W            Image width in inches (default: 12, maximum: 20)
@@ -330,7 +330,7 @@ Options:
 
 Notes:
   show, export, and delete require an existing settings file.
-  Delete items by their CLI names, including distance, font-family, all-themes,
+  Delete items by their CLI names, including theme, theme-location, distance, font-family, all-themes,
   and favorite-symbols.
 `, command)
 	default:

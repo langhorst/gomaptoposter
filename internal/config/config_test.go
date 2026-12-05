@@ -63,6 +63,31 @@ func TestSaveAndLoadCacheAndMirrorSettings(t *testing.T) {
 	}
 }
 
+func TestSaveAndLoadMultipleThemesAndLocation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	want := Settings{Theme: []string{"noir", "blueprint"}, ThemeLocation: "cli"}
+	if err := Save(path, want, false); err != nil {
+		t.Fatal(err)
+	}
+	got, found, err := Load(path, true)
+	if err != nil || !found {
+		t.Fatalf("Load() = %#v, %v, %v", got, found, err)
+	}
+	if strings.Join(got.Theme, ",") != "noir,blueprint" || got.ThemeLocation != "cli" {
+		t.Fatalf("settings = %#v", got)
+	}
+}
+
+func TestLoadRejectsLegacyScalarTheme(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"theme":"noir"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := Load(path, true); err == nil {
+		t.Fatal("expected scalar theme to be rejected")
+	}
+}
+
 func TestSaveRequiresCreateForMissingDirectory(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing", "config.json")
 	if err := Save(path, Settings{City: "Paris"}, false); err == nil {

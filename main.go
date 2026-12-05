@@ -41,7 +41,7 @@ type options struct {
 	latitude      string
 	longitude     string
 	countryLabel  string
-	theme         string
+	themes        []string
 	allThemes     bool
 	distance      int
 	width         float64
@@ -206,6 +206,10 @@ func main() {
 	if found {
 		applySettings(&opts, loaded, explicit)
 	}
+	if err := validateThemeOptions(opts); err != nil {
+		fmt.Printf("Error: %v\n", err)
+		os.Exit(1)
+	}
 	if opts.saveSettings {
 		if err := config.Save(settingsPath, settingsFromOptions(opts), opts.createPaths || !settingsExplicit); err != nil {
 			fmt.Printf("Error saving settings: %v\n", err)
@@ -281,6 +285,7 @@ func main() {
 	}
 
 	var themesToGen []theme.Ref
+	selectedThemes := append([]string(nil), opts.themes...)
 	if opts.allThemes {
 		themesToGen, err = resolver.ListAllAt(requested)
 		if err != nil {
@@ -288,17 +293,22 @@ func main() {
 			os.Exit(1)
 		}
 	} else {
-		ref, findErr := resolver.Find(opts.theme, requested)
-		if findErr != nil {
-			fmt.Printf("Error: Theme '%s' not found.\n", opts.theme)
-			names := make([]string, len(available))
-			for i := range available {
-				names[i] = available[i].Name
-			}
-			fmt.Printf("Available themes: %s\n", strings.Join(names, ", "))
-			os.Exit(1)
+		if len(selectedThemes) == 0 {
+			selectedThemes = []string{"terracotta"}
 		}
-		themesToGen = []theme.Ref{ref}
+		for _, name := range selectedThemes {
+			ref, findErr := resolver.Find(name, requested)
+			if findErr != nil {
+				fmt.Printf("Error: Theme '%s' not found.\n", name)
+				names := make([]string, len(available))
+				for i := range available {
+					names[i] = available[i].Name
+				}
+				fmt.Printf("Available themes: %s\n", strings.Join(names, ", "))
+				os.Exit(1)
+			}
+			themesToGen = append(themesToGen, ref)
+		}
 	}
 
 	fmt.Println(strings.Repeat("=", 50))
@@ -582,8 +592,17 @@ func outputFilenameAt(dir, city, themeName, details, format string, timestamp ti
 	if dir == "" {
 		dir = postersDir
 	}
-	slug := strings.ToLower(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(city, " ", "_"), ",_", "-"), ",", "-"))
-	name := fmt.Sprintf("%s_%s-%s-%s.%s", slug, themeName, details, timestamp.Format("20060102_150405"), strings.ToLower(format))
+	slug := strings.ToLower(
+		strings.ReplaceAll(
+			strings.ReplaceAll(
+				strings.ReplaceAll(
+					strings.ReplaceAll(
+						city, " ", "_"),
+					",_", "-"),
+				",", "-"),
+			"'", ""),
+	)
+	name := fmt.Sprintf("%s-%s-%s-%s.%s", slug, themeName, details, timestamp.Format("20060102_150405"), strings.ToLower(format))
 	return filepath.Join(dir, name)
 }
 
@@ -597,7 +616,6 @@ func parseArgs(args []string) (options, error) {
 
 func parseArgsMeta(args []string) (options, map[string]bool, error) {
 	opts := options{
-		theme:    "terracotta",
 		distance: 18000,
 		width:    12,
 		height:   16,
@@ -614,8 +632,7 @@ func parseArgsMeta(args []string) (options, map[string]bool, error) {
 		"--latitude": &opts.latitude, "-lat": &opts.latitude,
 		"--longitude": &opts.longitude, "-long": &opts.longitude,
 		"--country-label": &opts.countryLabel,
-		"--theme":         &opts.theme, "-t": &opts.theme,
-		"--display-city": &opts.displayCity, "-dc": &opts.displayCity,
+		"--display-city":  &opts.displayCity, "-dc": &opts.displayCity,
 		"--display-country": &opts.displayCtry, "-dC": &opts.displayCtry,
 		"--font-family": &opts.fontFamily,
 		"--format":      &opts.format, "-f": &opts.format,
@@ -747,6 +764,15 @@ func parseArgsMeta(args []string) (options, map[string]bool, error) {
 			continue
 		}
 
+		if key == "--theme" || key == "-t" {
+			v, err := nextValue(args, &i, key, inlineVal, hasInline)
+			if err != nil {
+				return opts, explicit, err
+			}
+			opts.themes = appendUnique(opts.themes, v)
+			continue
+		}
+
 		return opts, explicit, fmt.Errorf("unknown argument: %s", tok)
 	}
 
@@ -800,8 +826,11 @@ func applySettings(o *options, s config.Settings, explicit map[string]bool) {
 	if !flagSet(explicit, "--country-label") {
 		o.countryLabel = s.CountryLabel
 	}
-	if !flagSet(explicit, "--theme", "-t") && s.Theme != "" {
-		o.theme = s.Theme
+	if !flagSet(explicit, "--theme", "-t") && len(s.Theme) > 0 {
+		o.themes = uniqueStrings(s.Theme)
+	}
+	if !flagSet(explicit, "--theme-location") {
+		o.themeLocation = s.ThemeLocation
 	}
 	if !flagSet(explicit, "--all-themes") {
 		o.allThemes = s.AllThemes
@@ -866,7 +895,8 @@ func settingsFromOptions(o options) config.Settings {
 		Latitude:        o.latitude,
 		Longitude:       o.longitude,
 		CountryLabel:    o.countryLabel,
-		Theme:           o.theme,
+		Theme:           append([]string(nil), o.themes...),
+		ThemeLocation:   o.themeLocation,
 		AllThemes:       o.allThemes,
 		Distance:        o.distance,
 		Width:           o.width,
@@ -1294,6 +1324,9 @@ func saveSettingsAction(args []string) error {
 	if err != nil {
 		return err
 	}
+	if _, err := sourceFromString(opts.themeLocation); err != nil {
+		return err
+	}
 	path, _, settingsExplicit, err := config.Paths(opts.configFile, opts.configDir)
 	if err != nil {
 		return err
@@ -1304,6 +1337,9 @@ func saveSettingsAction(args []string) error {
 	}
 	if found {
 		applySettings(&opts, loaded, explicit)
+	}
+	if err := validateThemeOptions(opts); err != nil {
+		return err
 	}
 	if err := config.Save(path, settingsFromOptions(opts), opts.createPaths || !settingsExplicit); err != nil {
 		return err
@@ -1332,6 +1368,7 @@ type settingsField struct {
 	flag    string
 	boolean bool
 	value   func(config.Settings) string
+	values  func(config.Settings) []string
 }
 
 func settingsFields() []settingsField {
@@ -1341,7 +1378,8 @@ func settingsFields() []settingsField {
 		{name: "latitude", flag: "--latitude", value: func(s config.Settings) string { return s.Latitude }},
 		{name: "longitude", flag: "--longitude", value: func(s config.Settings) string { return s.Longitude }},
 		{name: "country-label", flag: "--country-label", value: func(s config.Settings) string { return s.CountryLabel }},
-		{name: "theme", flag: "--theme", value: func(s config.Settings) string { return s.Theme }},
+		{name: "theme", flag: "--theme", value: func(s config.Settings) string { return strings.Join(s.Theme, ", ") }, values: func(s config.Settings) []string { return s.Theme }},
+		{name: "theme-location", flag: "--theme-location", value: func(s config.Settings) string { return s.ThemeLocation }},
 		{name: "all-themes", flag: "--all-themes", boolean: true, value: func(s config.Settings) string {
 			if s.AllThemes {
 				return "true"
@@ -1430,6 +1468,12 @@ func settingsCommand(settings config.Settings, command string) string {
 		if value == "" || field.flag == "" {
 			continue
 		}
+		if field.values != nil {
+			for _, item := range field.values(settings) {
+				parts = append(parts, field.flag, shellQuote(item))
+			}
+			continue
+		}
 		parts = append(parts, field.flag)
 		if !field.boolean {
 			parts = append(parts, shellQuote(value))
@@ -1512,7 +1556,9 @@ func clearSetting(settings *config.Settings, item string) bool {
 	case "country-label":
 		settings.CountryLabel = ""
 	case "theme":
-		settings.Theme = ""
+		settings.Theme = nil
+	case "theme-location":
+		settings.ThemeLocation = ""
 	case "all-themes":
 		settings.AllThemes = false
 	case "distance", "d":
@@ -1902,6 +1948,16 @@ func sourceFromString(s string) (theme.Source, error) {
 		return theme.Source(s), nil
 	}
 	return "", fmt.Errorf("invalid theme location %q (use cli, settings, current, os, or default)", s)
+}
+
+func validateThemeOptions(o options) error {
+	if _, err := sourceFromString(o.themeLocation); err != nil {
+		return err
+	}
+	if o.allThemes && len(o.themes) > 0 {
+		return fmt.Errorf("--all-themes cannot be combined with --theme")
+	}
+	return nil
 }
 
 func themeSourceFilename(path string) (string, error) {
@@ -2399,6 +2455,21 @@ func contains(list []string, s string) bool {
 		}
 	}
 	return false
+}
+
+func appendUnique(list []string, value string) []string {
+	if contains(list, value) {
+		return list
+	}
+	return append(list, value)
+}
+
+func uniqueStrings(values []string) []string {
+	result := make([]string, 0, len(values))
+	for _, value := range values {
+		result = appendUnique(result, value)
+	}
+	return result
 }
 
 func firstNonEmpty(vals ...string) string {

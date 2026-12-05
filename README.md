@@ -210,7 +210,7 @@ checks both argument fields.
 | `--latitude` | `-lat` | — | Override latitude center point |
 | `--longitude` | `-long` | — | Override longitude center point |
 | `--country-label` | | — | Override the country text on the poster |
-| `--theme` | `-t` | `terracotta` | Theme filename stem (for example, `night_run`) |
+| `--theme` | `-t` | `terracotta` | Theme filename stem; repeat to generate multiple themes |
 | `--all-themes` | | | Generate posters for all themes |
 | `--distance` | `-d` | `18000` | Map radius in meters |
 | `--width` | `-W` | `12` | Image width in inches (max 20) |
@@ -233,7 +233,7 @@ checks both argument fields.
 | `--save-settings` | | | Save effective settings as two-space JSON |
 | `--create` | | | Allow creation of explicitly selected settings/theme paths |
 | `--themes-dir` | | — | Additional custom theme directory |
-| `--theme-location` | | — | Restrict theme listing, lookup, or `--all-themes` generation to `cli`, `settings`, `current`, `os`, or `default` |
+| `--theme-location` | | — | Restrict theme listing, lookup, or generation to `cli`, `settings`, `current`, `os`, or `default`; saved in settings |
 | `--no-recents` | | | Do not record symbols used by this generation |
 | `--help` | `-h` | | Show command usage and options |
 
