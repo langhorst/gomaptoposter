@@ -130,3 +130,31 @@ func TestResolverPrefersCLIAndListsDuplicates(t *testing.T) {
 		t.Fatalf("expected duplicate sources, got %d", count)
 	}
 }
+
+func TestResolverListsOnlyRequestedSource(t *testing.T) {
+	base := `{"name":"custom","description":"x","bg":"#000000","text":"#ffffff","gradient_color":"#000000","water":"#000000","parks":"#000000","road_motorway":"#000000","road_primary":"#000000","road_secondary":"#000000","road_tertiary":"#000000","road_residential":"#000000","road_default":"#000000"}`
+	cli, current := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(cli, "cli-only.json"), []byte(base), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(current, "current-only.json"), []byte(base), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	r := Resolver{CLI: cli, Current: current}
+	refs, err := r.ListAt(SourceCLI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(refs) != 1 || refs[0].Name != "cli-only" || refs[0].Source != SourceCLI {
+		t.Fatalf("ListAt(cli) = %#v", refs)
+	}
+
+	refs, err = r.ListAllAt(SourceCurrent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(refs) != 1 || refs[0].Name != "current-only" || refs[0].Source != SourceCurrent {
+		t.Fatalf("ListAllAt(current) = %#v", refs)
+	}
+}

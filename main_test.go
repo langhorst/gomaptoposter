@@ -109,7 +109,7 @@ func TestParseArgsShortFlags(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseArgs: %v", err)
 	}
-	if opts.city != "New York" || opts.country != "USA" || opts.theme != "noir" {
+	if opts.city != "New York" || opts.country != "USA" || len(opts.themes) != 1 || opts.themes[0] != "noir" {
 		t.Errorf("basic flags wrong: %+v", opts)
 	}
 	if opts.distance != 12000 || opts.width != 10 || opts.height != 14 {
@@ -123,6 +123,16 @@ func TestParseArgsShortFlags(t *testing.T) {
 	}
 	if opts.format != "svg" {
 		t.Errorf("format wrong: %+v", opts)
+	}
+}
+
+func TestParseArgsMultipleThemesDeduplicatesInOrder(t *testing.T) {
+	opts, err := parseArgs([]string{"--theme", "noir", "-t", "blueprint", "--theme=noir"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(opts.themes, ","); got != "noir,blueprint" {
+		t.Fatalf("themes = %q, want noir,blueprint", got)
 	}
 }
 
@@ -197,7 +207,7 @@ func TestParseArgsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseArgs: %v", err)
 	}
-	if opts.theme != "terracotta" || opts.distance != 18000 || opts.width != 12 || opts.height != 16 || opts.format != "png" || opts.quality != 300 {
+	if len(opts.themes) != 0 || opts.distance != 18000 || opts.width != 12 || opts.height != 16 || opts.format != "png" || opts.quality != 300 {
 		t.Errorf("defaults wrong: %+v", opts)
 	}
 	if opts.city != "Paris" || opts.country != "France" {
@@ -342,6 +352,48 @@ func TestSettingsActions(t *testing.T) {
 	}
 	if settings.Distance != 0 || settings.AllThemes || settings.CacheDir != "" || settings.Mirror != "" {
 		t.Fatalf("deleted settings retained values: %#v", settings)
+	}
+}
+
+func TestSaveSettingsSupportsMultipleThemesAndLocation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := saveSettingsAction([]string{
+		"--config-file", path, "--create", "--theme", "noir", "--theme", "blueprint", "--theme-location", "cli",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	settings, found, err := config.Load(path, true)
+	if err != nil || !found {
+		t.Fatalf("Load() = %#v, %v, %v", settings, found, err)
+	}
+	if got := strings.Join(settings.Theme, ","); got != "noir,blueprint" || settings.ThemeLocation != "cli" {
+		t.Fatalf("saved settings = %#v", settings)
+	}
+
+	output, err := captureMainOutput(t, func() error {
+		return showSettingsAction([]string{"--config-file", path})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, expected := range []string{"noir, blueprint", "--theme noir --theme blueprint", "--theme-location cli"} {
+		if !strings.Contains(output, expected) {
+			t.Errorf("settings output missing %q: %s", expected, output)
+		}
+	}
+
+	if err := deleteSettingsAction([]string{"theme", "theme-location", "--config-file", path}); err != nil {
+		t.Fatal(err)
+	}
+	settings, _, err = config.Load(path, true)
+	if err != nil || len(settings.Theme) != 0 || settings.ThemeLocation != "" {
+		t.Fatalf("cleared settings = %#v, %v", settings, err)
+	}
+}
+
+func TestThemeOptionsRejectAllThemesWithSelectedThemes(t *testing.T) {
+	if err := validateThemeOptions(options{allThemes: true, themes: []string{"noir"}}); err == nil {
+		t.Fatal("expected all-themes conflict")
 	}
 }
 
@@ -606,10 +658,10 @@ func TestOutputFilenameAtUsesSharedTimestamp(t *testing.T) {
 	timestamp := time.Date(2026, time.December, 3, 14, 15, 16, 0, time.UTC)
 	first := outputFilenameAt("posters", "New York", "terracotta", "extra", "png", timestamp)
 	second := outputFilenameAt("posters", "New York", "noir", "extra", "png", timestamp)
-	if !strings.HasSuffix(first, "new_york_terracotta-extra-20261203_141516.png") {
+	if !strings.HasSuffix(first, "new_york-terracotta-extra-20261203_141516.png") {
 		t.Fatalf("unexpected first output filename: %s", first)
 	}
-	if !strings.HasSuffix(second, "new_york_noir-extra-20261203_141516.png") {
+	if !strings.HasSuffix(second, "new_york-noir-extra-20261203_141516.png") {
 		t.Fatalf("unexpected second output filename: %s", second)
 	}
 }

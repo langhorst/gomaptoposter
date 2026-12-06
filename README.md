@@ -171,7 +171,7 @@ Available action arguments are:
 
 ```text
 generate [poster options]
-themes list [--themes-dir DIR] [--config-file FILE|--config-dir DIR]
+themes list [--themes-dir DIR] [--config-file FILE|--config-dir DIR] [--theme-location SOURCE]
 themes add <file-or-directory> [--themes-dir DIR] [--ignore] [--keep|--overwrite] [--diff] [--quiet] [--create] [--keep-filename]
 themes export <name> [--output FILE] [--theme-location SOURCE]
 fonts list [--search TEXT] [--source app|cache|system]...
@@ -210,7 +210,7 @@ checks both argument fields.
 | `--latitude` | `-lat` | — | Override latitude center point |
 | `--longitude` | `-long` | — | Override longitude center point |
 | `--country-label` | | — | Override the country text on the poster |
-| `--theme` | `-t` | `terracotta` | Theme filename stem (for example, `night_run`) |
+| `--theme` | `-t` | `terracotta` | Theme filename stem; repeat to generate multiple themes |
 | `--all-themes` | | | Generate posters for all themes |
 | `--distance` | `-d` | `18000` | Map radius in meters |
 | `--width` | `-W` | `12` | Image width in inches (max 20) |
@@ -233,7 +233,7 @@ checks both argument fields.
 | `--save-settings` | | | Save effective settings as two-space JSON |
 | `--create` | | | Allow creation of explicitly selected settings/theme paths |
 | `--themes-dir` | | — | Additional custom theme directory |
-| `--theme-location` | | — | Restrict lookup to `cli`, `settings`, `current`, `os`, or `default` |
+| `--theme-location` | | — | Restrict theme listing, lookup, or generation to `cli`, `settings`, `current`, `os`, or `default`; saved in settings |
 | `--no-recents` | | | Do not record symbols used by this generation |
 | `--help` | `-h` | | Show command usage and options |
 

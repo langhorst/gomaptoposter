@@ -49,7 +49,7 @@ Options:
   --latitude, -lat      Override latitude center point
   --longitude, -long    Override longitude center point
   --country-label       Override country text displayed on poster
-  --theme, -t           Theme filename stem (default: terracotta)
+  --theme, -t           Theme filename stem; repeat for multiple themes (default: terracotta)
   --all-themes          Generate posters for all themes
   --distance, -d        Map radius in meters (default: 18000)
   --width, -W           Image width in inches (default: 12, max: 20)
@@ -74,7 +74,7 @@ Options:
 Actions:
   generate [poster options]
 
-  themes list [--themes-dir DIR] [--config-file FILE|--config-dir DIR]
+  themes list [--themes-dir DIR] [--config-file FILE|--config-dir DIR] [--theme-location SOURCE]
   themes add <file-or-directory> [--themes-dir DIR] [--ignore] [--keep|--overwrite] [--diff] [--quiet] [--create] [--keep-filename]
   themes export <name> [--output FILE] [--theme-location SOURCE]
 
@@ -151,7 +151,7 @@ Options:
   --latitude, -lat       Override latitude center point
   --longitude, -long     Override longitude center point
   --country-label        Override country text displayed on the poster
-  --theme, -t            Theme filename stem (default: terracotta)
+  --theme, -t            Theme filename stem; repeat for multiple themes (default: terracotta)
   --all-themes           Generate posters for all themes
   --distance, -d         Map radius in meters (default: 18000)
   --width, -W            Image width in inches (default: 12, maximum: 20)
@@ -212,6 +212,7 @@ Options:
   --config-file FILE      Settings JSON file
   --config-dir DIR        Settings directory containing config.json
   --themes-dir DIR        Additional custom theme directory
+  --theme-location SOURCE Restrict theme listing/lookup to cli, settings, current, os, or default
   --help, -h              Show this help
   themes add:
     --ignore                Report invalid source files and continue with valid themes
@@ -224,8 +225,17 @@ Options:
   themes export:
     --output FILE           Write JSON to a new file instead of stdout
     --theme-location SOURCE Restrict lookup to cli, settings, current, os, or default
+  themes list:
+    --theme-location SOURCE Restrict listing to cli, settings, current, os, or default
 
 Notes:
+  Locations:
+    cli: Themes added in location specified in CLI argument
+    settings: Themes added in location specified in settings
+    current: Themes in the current folder's themes folder
+    os: Themes added to the "OS" application themes
+    default: Themes included with the application
+
   themes export refuses to overwrite an existing output file.
 `, command)
 	case "font", "fonts":
@@ -320,7 +330,7 @@ Options:
 
 Notes:
   show, export, and delete require an existing settings file.
-  Delete items by their CLI names, including distance, font-family, all-themes,
+  Delete items by their CLI names, including theme, theme-location, distance, font-family, all-themes,
   and favorite-symbols.
 `, command)
 	default:
