@@ -31,11 +31,13 @@ type Theme struct {
 	RoadTertiary    string `json:"road_tertiary"`
 	RoadResidential string `json:"road_residential"`
 	RoadDefault     string `json:"road_default"`
-	RailDefault     string `json:"rail_default"`
-	MarkDefault     string `json:"mark_default"`
+
+	// these are optional for backwards compatibility
+	RailDefault string `json:"rail_default,omitempty"`
+	MarkDefault string `json:"mark_default,omitempty"`
 	// Route is an optional accent color for an overlaid GPS trace. Themes that
 	// omit it fall back to DefaultRouteColor.
-	Route string `json:"route"`
+	Route string `json:"route,omitempty"`
 }
 
 // DefaultRouteColor is a vivid red used for GPS route overlays when neither the

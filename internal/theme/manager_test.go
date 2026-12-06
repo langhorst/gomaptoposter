@@ -158,3 +158,30 @@ func TestResolverListsOnlyRequestedSource(t *testing.T) {
 		t.Fatalf("ListAllAt(current) = %#v", refs)
 	}
 }
+
+func TestResolverSourceAllMatchesUnfilteredListings(t *testing.T) {
+	r := Resolver{}
+	all, err := r.ListAllAt(SourceAll)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultAll, err := r.ListAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != len(defaultAll) {
+		t.Fatalf("ListAllAt(all) returned %d refs, ListAll returned %d", len(all), len(defaultAll))
+	}
+
+	unique, err := r.ListAt(SourceAll)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultUnique, err := r.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(unique) != len(defaultUnique) {
+		t.Fatalf("ListAt(all) returned %d refs, List returned %d", len(unique), len(defaultUnique))
+	}
+}

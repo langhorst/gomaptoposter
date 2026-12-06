@@ -22,6 +22,7 @@ const (
 	SourceCurrent  Source = "current"
 	SourceOS       Source = "os"
 	SourceDefault  Source = "default"
+	SourceAll      Source = "all"
 )
 
 // Ref describes a resolved theme and where it came from.
@@ -71,7 +72,7 @@ func (r Resolver) dirs() []struct {
 // Find resolves name using the standard precedence order or a requested source.
 func (r Resolver) Find(name string, requested Source) (Ref, error) {
 	for _, item := range r.dirs() {
-		if requested != "" && requested != item.source {
+		if requested != "" && requested != SourceAll && requested != item.source {
 			continue
 		}
 		if item.dir == "" {
@@ -91,7 +92,7 @@ func (r Resolver) Find(name string, requested Source) (Ref, error) {
 		}
 		return Ref{Name: name, Source: item.source, Path: path, Theme: t, Raw: b}, nil
 	}
-	if requested != "" && requested != SourceDefault {
+	if requested != "" && requested != SourceDefault && requested != SourceAll {
 		return Ref{}, fmt.Errorf("theme %q not found in %s", name, requested)
 	}
 	b, err := assets.FS.ReadFile(filepath.Join("themes", name+".json"))
@@ -116,7 +117,7 @@ func (r Resolver) ListAt(requested Source) ([]Ref, error) {
 	seen := map[string]bool{}
 	var refs []Ref
 	for _, item := range r.dirs() {
-		if requested != "" && requested != item.source {
+		if requested != "" && requested != SourceAll && requested != item.source {
 			continue
 		}
 		if item.dir == "" {
@@ -145,7 +146,7 @@ func (r Resolver) ListAt(requested Source) ([]Ref, error) {
 			refs = append(refs, ref)
 		}
 	}
-	if requested != "" && requested != SourceDefault {
+	if requested != "" && requested != SourceAll && requested != SourceDefault {
 		return refs, nil
 	}
 	names, err := List()
@@ -173,11 +174,11 @@ func (r Resolver) ListAll() ([]Ref, error) {
 }
 
 // ListAllAt returns every valid theme entry from the requested source. With no
-// source requested, it returns every entry from every source.
+// source requested or SourceAll, it returns every entry from every source.
 func (r Resolver) ListAllAt(requested Source) ([]Ref, error) {
 	var refs []Ref
 	for _, item := range r.dirs() {
-		if requested != "" && requested != item.source {
+		if requested != "" && requested != SourceAll && requested != item.source {
 			continue
 		}
 		if item.dir == "" {
@@ -202,7 +203,7 @@ func (r Resolver) ListAllAt(requested Source) ([]Ref, error) {
 			refs = append(refs, ref)
 		}
 	}
-	if requested != "" && requested != SourceDefault {
+	if requested != "" && requested != SourceAll && requested != SourceDefault {
 		return refs, nil
 	}
 	defaults, err := List()

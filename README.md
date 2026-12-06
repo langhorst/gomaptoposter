@@ -171,9 +171,9 @@ Available action arguments are:
 
 ```text
 generate [poster options]
-themes list [--themes-dir DIR] [--config-file FILE|--config-dir DIR] [--theme-location SOURCE]
+themes list [--themes-dir DIR] [--themes-location SOURCE] [--config-file FILE|--config-dir DIR]
 themes add <file-or-directory> [--themes-dir DIR] [--ignore] [--keep|--overwrite] [--diff] [--quiet] [--create] [--keep-filename]
-themes export <name> [--output FILE] [--theme-location SOURCE]
+themes export <name> [--output FILE] [--themes-location SOURCE]
 fonts list [--search TEXT] [--source app|cache|system]...
            [--format table|csv|markdown] [--sort source|name]
 marks list [--search TEXT] [--name TEXT] [--description TEXT]
@@ -233,7 +233,7 @@ checks both argument fields.
 | `--save-settings` | | | Save effective settings as two-space JSON |
 | `--create` | | | Allow creation of explicitly selected settings/theme paths |
 | `--themes-dir` | | — | Additional custom theme directory |
-| `--theme-location` | | — | Restrict theme listing, lookup, or generation to `cli`, `settings`, `current`, `os`, or `default`; saved in settings |
+| `--themes-location` | | — | Restrict lookup to `cli`, `settings`, `current`, `os`, `default`, or `all`; omitted means all |
 | `--no-recents` | | | Do not record symbols used by this generation |
 | `--help` | `-h` | | Show command usage and options |
 
@@ -246,6 +246,18 @@ existing writable directory. Downloaded OSM data is cached under `cache/`
 
 Quality doesn't actually set the DPI to that value.  It's still 72 dpi but the 
 number of pixels are increased appropriately.
+
+Themes Locations:
+
+| Flag | Description |
+|------|-------------|
+| cli      | themes from the directory supplied by "--themes-dir". |
+| settings | themes from "<config-file directory>/themes", when an explicit --config-dir" or "GOMAPTOPOSTER_CONFIG_DIR" is active. |
+| current  | themes from "themes/" under the current working directory. |
+| os       | themes from the OS's settings themes directory. |
+| default  | themes the come with the application. |
+| all      | CLI, settings, current, OS, and embedded default themes. |
+
 
 ## Architecture
 

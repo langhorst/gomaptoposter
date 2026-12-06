@@ -12,6 +12,7 @@ import (
 
 	"github.com/paulmach/orb"
 
+	"gomaptoposter/assets"
 	"gomaptoposter/internal/config"
 	"gomaptoposter/internal/fonts"
 	"gomaptoposter/internal/geo"
@@ -19,6 +20,22 @@ import (
 	"gomaptoposter/internal/osm"
 	"gomaptoposter/internal/theme"
 )
+
+func TestExportDefaultThemePreservesRawJSON(t *testing.T) {
+	want, err := assets.FS.ReadFile("themes/terracotta.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := captureMainOutput(t, func() error {
+		return exportTheme([]string{"--themes-location", "default", "terracotta"})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != string(want) {
+		t.Fatalf("exported default theme differs from embedded asset:\n got: %q\nwant: %q", got, string(want))
+	}
+}
 
 type recordingMapFetcher struct {
 	calls  map[string]int
@@ -268,12 +285,26 @@ func TestParseArgsInvalidFormat(t *testing.T) {
 }
 
 func TestParseArgsFeatureFlags(t *testing.T) {
-	opts, err := parseArgs([]string{"--output-dir", "out", "--cache-dir", "cache", "--mirror", "europe", "--config-dir", "cfg", "--themes-dir", "themes", "--theme-location", "cli", "--save-settings", "--create", "--no-coastline", "--no-rails"})
+	opts, err := parseArgs([]string{"--output-dir", "out", "--cache-dir", "cache", "--mirror", "europe", "--config-dir", "cfg", "--themes-dir", "themes", "--themes-location", "cli", "--save-settings", "--create", "--no-coastline", "--no-rails"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if opts.outputDir != "out" || opts.cacheDir != "cache" || opts.mirror != "europe" || opts.configDir != "cfg" || opts.themesDir != "themes" || opts.themeLocation != "cli" || !opts.saveSettings || !opts.createPaths || !opts.noCoastline || !opts.noRails {
+	if opts.outputDir != "out" || opts.cacheDir != "cache" || opts.mirror != "europe" || opts.configDir != "cfg" || opts.themesDir != "themes" || opts.themesLocation != "cli" || !opts.saveSettings || !opts.createPaths || !opts.noCoastline || !opts.noRails {
 		t.Fatalf("unexpected feature options: %#v", opts)
+	}
+}
+
+func TestThemeLocationValues(t *testing.T) {
+	for _, value := range []string{"cli", "settings", "current", "os", "default", "all"} {
+		if got, err := sourceFromString(value); err != nil || string(got) != value {
+			t.Errorf("sourceFromString(%q) = %q, %v", value, got, err)
+		}
+	}
+	if _, err := sourceFromString("themes-location"); err == nil {
+		t.Fatal("expected invalid theme location")
+	}
+	if _, err := parseArgs([]string{"--theme-location", "cli"}); err == nil {
+		t.Fatal("expected old --themes-location flag to be rejected")
 	}
 }
 
@@ -358,7 +389,7 @@ func TestSettingsActions(t *testing.T) {
 func TestSaveSettingsSupportsMultipleThemesAndLocation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	if err := saveSettingsAction([]string{
-		"--config-file", path, "--create", "--theme", "noir", "--theme", "blueprint", "--theme-location", "cli",
+		"--config-file", path, "--create", "--theme", "noir", "--theme", "blueprint", "--themes-location", "cli",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -366,7 +397,7 @@ func TestSaveSettingsSupportsMultipleThemesAndLocation(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("Load() = %#v, %v, %v", settings, found, err)
 	}
-	if got := strings.Join(settings.Theme, ","); got != "noir,blueprint" || settings.ThemeLocation != "cli" {
+	if got := strings.Join(settings.Themes, ","); got != "noir,blueprint" || settings.ThemesLocation != "cli" {
 		t.Fatalf("saved settings = %#v", settings)
 	}
 
@@ -376,17 +407,17 @@ func TestSaveSettingsSupportsMultipleThemesAndLocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, expected := range []string{"noir, blueprint", "--theme noir --theme blueprint", "--theme-location cli"} {
+	for _, expected := range []string{"noir, blueprint", "--theme noir --theme blueprint", "--themes-location cli"} {
 		if !strings.Contains(output, expected) {
 			t.Errorf("settings output missing %q: %s", expected, output)
 		}
 	}
 
-	if err := deleteSettingsAction([]string{"theme", "theme-location", "--config-file", path}); err != nil {
+	if err := deleteSettingsAction([]string{"theme", "themes-location", "--config-file", path}); err != nil {
 		t.Fatal(err)
 	}
 	settings, _, err = config.Load(path, true)
-	if err != nil || len(settings.Theme) != 0 || settings.ThemeLocation != "" {
+	if err != nil || len(settings.Themes) != 0 || settings.ThemesLocation != "" {
 		t.Fatalf("cleared settings = %#v, %v", settings, err)
 	}
 }
@@ -823,6 +854,47 @@ func TestParseThemeActionDuplicateModes(t *testing.T) {
 	}
 	if _, err := parseThemeAction([]string{"--keep", "--overwrite"}); err == nil {
 		t.Fatal("expected --keep and --overwrite conflict")
+	}
+	opts, err = parseThemeAction([]string{"--themes-location", "all"})
+	if err != nil || opts.location != "all" {
+		t.Fatalf("themes location = %#v, err=%v", opts, err)
+	}
+	if _, err := parseThemeAction([]string{"--theme-location", "all"}); err == nil {
+		t.Fatal("expected old --themes-location argument to be rejected")
+	}
+}
+
+func TestThemesListFiltersRequestedSource(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "custom.json"), testThemeJSON("Custom", "custom source"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	output, err := captureMainOutput(t, func() error {
+		return listThemesAction([]string{"--themes-dir", dir, "--themes-location", "cli"})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output, "custom [cli]") || strings.Contains(output, "autumn [default]") {
+		t.Fatalf("filtered theme list = %s", output)
+	}
+}
+
+func TestSettingsPersistThemesLocation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := saveSettingsAction([]string{"--config-file", path, "--create", "--themes-location", "all"}); err != nil {
+		t.Fatal(err)
+	}
+	settings, found, err := config.Load(path, true)
+	if err != nil || !found || settings.ThemesLocation != "all" {
+		t.Fatalf("settings = %#v, found=%v, err=%v", settings, found, err)
+	}
+	if err := deleteSettingsAction([]string{"themes-location", "--config-file", path}); err != nil {
+		t.Fatal(err)
+	}
+	settings, _, err = config.Load(path, true)
+	if err != nil || settings.ThemesLocation != "" {
+		t.Fatalf("cleared settings = %#v, err=%v", settings, err)
 	}
 }
 

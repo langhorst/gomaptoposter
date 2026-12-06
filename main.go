@@ -36,42 +36,42 @@ import (
 const postersDir = "posters"
 
 type options struct {
-	city          string
-	country       string
-	latitude      string
-	longitude     string
-	countryLabel  string
-	themes        []string
-	allThemes     bool
-	distance      int
-	width         float64
-	height        float64
-	listThemes    bool
-	displayCity   string
-	displayCtry   string
-	fontFamily    string
-	format        string
-	gpx           string
-	buffer        float64
-	routeColor    string
-	routeWidth    string
-	noCoastline   bool
-	noRails       bool
-	outputDir     string
-	configFile    string
-	configDir     string
-	cacheDir      string
-	fontsDir      string
-	createPaths   bool
-	saveSettings  bool
-	themesDir     string
-	themeLocation string
-	quality       float64
-	noRecents     bool
-	favorites     []string
-	marksFile     string
-	marks         []mark.Mark
-	mirror        string
+	city           string
+	country        string
+	latitude       string
+	longitude      string
+	countryLabel   string
+	themes         []string
+	allThemes      bool
+	distance       int
+	width          float64
+	height         float64
+	listThemes     bool
+	displayCity    string
+	displayCtry    string
+	fontFamily     string
+	format         string
+	gpx            string
+	buffer         float64
+	routeColor     string
+	routeWidth     string
+	noCoastline    bool
+	noRails        bool
+	outputDir      string
+	configFile     string
+	configDir      string
+	cacheDir       string
+	fontsDir       string
+	createPaths    bool
+	saveSettings   bool
+	themesDir      string
+	themesLocation string
+	quality        float64
+	noRecents      bool
+	favorites      []string
+	marksFile      string
+	marks          []mark.Mark
+	mirror         string
 }
 
 type action struct {
@@ -210,6 +210,10 @@ func main() {
 		fmt.Printf("Error: %v\n", err)
 		os.Exit(1)
 	}
+	if _, err := sourceFromString(opts.themesLocation); err != nil {
+		fmt.Printf("Error: %v\n", err)
+		os.Exit(1)
+	}
 	if opts.saveSettings {
 		if err := config.Save(settingsPath, settingsFromOptions(opts), opts.createPaths || !settingsExplicit); err != nil {
 			fmt.Printf("Error saving settings: %v\n", err)
@@ -222,7 +226,7 @@ func main() {
 	}
 
 	resolver := makeResolver(opts, settingsPath, dataDir)
-	requested, sourceErr := sourceFromString(opts.themeLocation)
+	requested, sourceErr := sourceFromString(opts.themesLocation)
 	if sourceErr != nil {
 		fmt.Printf("Error: %v\n", sourceErr)
 		os.Exit(1)
@@ -637,17 +641,17 @@ func parseArgsMeta(args []string) (options, map[string]bool, error) {
 		"--font-family": &opts.fontFamily,
 		"--format":      &opts.format, "-f": &opts.format,
 		"--gpx": &opts.gpx, "-g": &opts.gpx,
-		"--route-color":    &opts.routeColor,
-		"--route-width":    &opts.routeWidth,
-		"--output-dir":     &opts.outputDir,
-		"--cache-dir":      &opts.cacheDir,
-		"--fonts-dir":      &opts.fontsDir,
-		"--config-file":    &opts.configFile,
-		"--config-dir":     &opts.configDir,
-		"--themes-dir":     &opts.themesDir,
-		"--theme-location": &opts.themeLocation,
-		"--marks-file":     &opts.marksFile,
-		"--mirror":         &opts.mirror,
+		"--route-color":     &opts.routeColor,
+		"--route-width":     &opts.routeWidth,
+		"--output-dir":      &opts.outputDir,
+		"--cache-dir":       &opts.cacheDir,
+		"--fonts-dir":       &opts.fontsDir,
+		"--config-file":     &opts.configFile,
+		"--config-dir":      &opts.configDir,
+		"--themes-dir":      &opts.themesDir,
+		"--themes-location": &opts.themesLocation,
+		"--marks-file":      &opts.marksFile,
+		"--mirror":          &opts.mirror,
 	}
 	boolFlags := map[string]*bool{
 		"--all-themes": &opts.allThemes, "--All-themes": &opts.allThemes,
@@ -826,11 +830,11 @@ func applySettings(o *options, s config.Settings, explicit map[string]bool) {
 	if !flagSet(explicit, "--country-label") {
 		o.countryLabel = s.CountryLabel
 	}
-	if !flagSet(explicit, "--theme", "-t") && len(s.Theme) > 0 {
-		o.themes = uniqueStrings(s.Theme)
+	if !flagSet(explicit, "--theme", "-t") && len(s.Themes) > 0 {
+		o.themes = uniqueStrings(s.Themes)
 	}
-	if !flagSet(explicit, "--theme-location") {
-		o.themeLocation = s.ThemeLocation
+	if !flagSet(explicit, "--themes-location") {
+		o.themesLocation = s.ThemesLocation
 	}
 	if !flagSet(explicit, "--all-themes") {
 		o.allThemes = s.AllThemes
@@ -895,8 +899,8 @@ func settingsFromOptions(o options) config.Settings {
 		Latitude:        o.latitude,
 		Longitude:       o.longitude,
 		CountryLabel:    o.countryLabel,
-		Theme:           append([]string(nil), o.themes...),
-		ThemeLocation:   o.themeLocation,
+		Themes:          append([]string(nil), o.themes...),
+		ThemesLocation:  o.themesLocation,
 		AllThemes:       o.allThemes,
 		Distance:        o.distance,
 		Width:           o.width,
@@ -1324,7 +1328,7 @@ func saveSettingsAction(args []string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := sourceFromString(opts.themeLocation); err != nil {
+	if _, err := sourceFromString(opts.themesLocation); err != nil {
 		return err
 	}
 	path, _, settingsExplicit, err := config.Paths(opts.configFile, opts.configDir)
@@ -1339,6 +1343,9 @@ func saveSettingsAction(args []string) error {
 		applySettings(&opts, loaded, explicit)
 	}
 	if err := validateThemeOptions(opts); err != nil {
+		return err
+	}
+	if _, err := sourceFromString(opts.themesLocation); err != nil {
 		return err
 	}
 	if err := config.Save(path, settingsFromOptions(opts), opts.createPaths || !settingsExplicit); err != nil {
@@ -1378,8 +1385,8 @@ func settingsFields() []settingsField {
 		{name: "latitude", flag: "--latitude", value: func(s config.Settings) string { return s.Latitude }},
 		{name: "longitude", flag: "--longitude", value: func(s config.Settings) string { return s.Longitude }},
 		{name: "country-label", flag: "--country-label", value: func(s config.Settings) string { return s.CountryLabel }},
-		{name: "theme", flag: "--theme", value: func(s config.Settings) string { return strings.Join(s.Theme, ", ") }, values: func(s config.Settings) []string { return s.Theme }},
-		{name: "theme-location", flag: "--theme-location", value: func(s config.Settings) string { return s.ThemeLocation }},
+		{name: "theme", flag: "--theme", value: func(s config.Settings) string { return strings.Join(s.Themes, ", ") }, values: func(s config.Settings) []string { return s.Themes }},
+		{name: "themes-location", flag: "--themes-location", value: func(s config.Settings) string { return s.ThemesLocation }},
 		{name: "all-themes", flag: "--all-themes", boolean: true, value: func(s config.Settings) string {
 			if s.AllThemes {
 				return "true"
@@ -1556,9 +1563,9 @@ func clearSetting(settings *config.Settings, item string) bool {
 	case "country-label":
 		settings.CountryLabel = ""
 	case "theme":
-		settings.Theme = nil
-	case "theme-location":
-		settings.ThemeLocation = ""
+		settings.Themes = nil
+	case "themes-location":
+		settings.ThemesLocation = ""
 	case "all-themes":
 		settings.AllThemes = false
 	case "distance", "d":
@@ -1923,7 +1930,7 @@ func parseThemeAction(args []string) (themeActionOptions, error) {
 			o.dir = v
 		case "--output":
 			o.output = v
-		case "--theme-location":
+		case "--themes-location":
 			o.location = v
 		case "--config-file":
 			o.configFile = v
@@ -1944,14 +1951,14 @@ func sourceFromString(s string) (theme.Source, error) {
 		return "", nil
 	}
 	switch theme.Source(s) {
-	case theme.SourceCLI, theme.SourceSettings, theme.SourceCurrent, theme.SourceOS, theme.SourceDefault:
+	case theme.SourceCLI, theme.SourceSettings, theme.SourceCurrent, theme.SourceOS, theme.SourceDefault, theme.SourceAll:
 		return theme.Source(s), nil
 	}
-	return "", fmt.Errorf("invalid theme location %q (use cli, settings, current, os, or default)", s)
+	return "", fmt.Errorf("invalid themes location %q (use cli, settings, current, os, default, or all)", s)
 }
 
 func validateThemeOptions(o options) error {
-	if _, err := sourceFromString(o.themeLocation); err != nil {
+	if _, err := sourceFromString(o.themesLocation); err != nil {
 		return err
 	}
 	if o.allThemes && len(o.themes) > 0 {
@@ -2364,13 +2371,6 @@ func exportTheme(args []string) error {
 		return err
 	}
 	data := ref.Raw
-	if ref.Source == theme.SourceDefault {
-		data, err = json.MarshalIndent(ref.Theme, "", "  ")
-		if err != nil {
-			return err
-		}
-		data = append(data, '\n')
-	}
 	if o.output == "" {
 		_, err = os.Stdout.Write(data)
 		return err

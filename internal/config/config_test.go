@@ -65,7 +65,7 @@ func TestSaveAndLoadCacheAndMirrorSettings(t *testing.T) {
 
 func TestSaveAndLoadMultipleThemesAndLocation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
-	want := Settings{Theme: []string{"noir", "blueprint"}, ThemeLocation: "cli"}
+	want := Settings{Themes: []string{"noir", "blueprint"}, ThemesLocation: "cli"}
 	if err := Save(path, want, false); err != nil {
 		t.Fatal(err)
 	}
@@ -73,14 +73,14 @@ func TestSaveAndLoadMultipleThemesAndLocation(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("Load() = %#v, %v, %v", got, found, err)
 	}
-	if strings.Join(got.Theme, ",") != "noir,blueprint" || got.ThemeLocation != "cli" {
+	if strings.Join(got.Themes, ",") != "noir,blueprint" || got.ThemesLocation != "cli" {
 		t.Fatalf("settings = %#v", got)
 	}
 }
 
 func TestLoadRejectsLegacyScalarTheme(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(path, []byte(`{"theme":"noir"}`), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(`{"themes":"noir"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := Load(path, true); err == nil {
