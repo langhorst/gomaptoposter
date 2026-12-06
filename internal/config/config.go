@@ -20,6 +20,7 @@ type Settings struct {
 	Longitude       string   `json:"longitude,omitempty"`
 	CountryLabel    string   `json:"country_label,omitempty"`
 	Theme           string   `json:"theme,omitempty"`
+	ThemesLocation  string   `json:"themes_location,omitempty"`
 	AllThemes       bool     `json:"all_themes,omitempty"`
 	Distance        int      `json:"distance,omitempty"`
 	Width           float64  `json:"width,omitempty"`

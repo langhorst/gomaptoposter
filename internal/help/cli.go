@@ -69,14 +69,14 @@ Options:
   --no-recents          Do not record symbols used by this generation
   --help, -h            Show command usage and options
   --themes-dir          Additional custom theme directory
-  --theme-location      Theme source: cli, settings, current, os, or default
+  --themes-location     Theme source: cli, settings, current, os, default, or all
 
 Actions:
   generate [poster options]
 
-  themes list [--themes-dir DIR] [--config-file FILE|--config-dir DIR]
+  themes list [--themes-dir DIR] [--themes-location SOURCE] [--config-file FILE|--config-dir DIR]
   themes add <file-or-directory> [--themes-dir DIR] [--ignore] [--keep|--overwrite] [--diff] [--quiet] [--create] [--keep-filename]
-  themes export <name> [--output FILE] [--theme-location SOURCE]
+  themes export <name> [--output FILE] [--themes-location SOURCE]
 
   fonts list [--search TEXT] [--source app|cache|system]...
              [--format table|csv|markdown] [--sort source|name]
@@ -117,6 +117,16 @@ Notes:
     asia:            Dresel Asia Data,
     africa:          Dresel Africa Data,
     oceania:         Dresel Oceania Data,
+
+  Themes Locations:
+    cli:      — themes from the directory supplied by "--themes-dir".
+    settings: — themes from "<config-file directory>/themes", 
+                when an explicit --config-dir" or 
+                "GOMAPTOPOSTER_CONFIG_DIR" is active.
+    current:  — themes from "themes/" under the current working directory.
+    os:       — themes from the OS's settings themes directory.
+    default:  — themes the come with the application.
+    all:      — CLI, settings, current, OS, and embedded default themes.
 
   Generated posters are saved to the 'posters/' directory unless told otherwise.
 `, command)
@@ -165,7 +175,7 @@ Options:
   --config-file          Settings JSON file
   --config-dir           Settings directory containing config.json
   --themes-dir           Additional custom theme directory
-  --theme-location       Theme source: cli, settings, current, os, or default
+  --themes-location      Theme source: cli, settings, current, os, default, or all
   --save-settings        Save effective settings before generation
   --create               Create explicitly selected settings/theme paths
   --no-recents           Do not record symbols used by this generation
@@ -190,6 +200,16 @@ Notes:
     asia:            Dresel Asia Data,
     africa:          Dresel Africa Data,
     oceania:         Dresel Oceania Data,
+
+  Themes Locations:
+    cli:      — themes from the directory supplied by "--themes-dir".
+    settings: — themes from "<config-file directory>/themes", 
+                when an explicit --config-dir" or 
+                "GOMAPTOPOSTER_CONFIG_DIR" is active.
+    current:  — themes from "themes/" under the current working directory.
+    os:       — themes from the OS's settings themes directory.
+    default:  — themes the come with the application.
+    all:      — CLI, settings, current, OS, and embedded default themes.
 
   Generated posters are saved to the 'posters/' directory unless told otherwise.
 
@@ -223,10 +243,23 @@ Options:
     --keep-filename         Keep each source filename unchanged; warn on suspect characters
   themes export:
     --output FILE           Write JSON to a new file instead of stdout
-    --theme-location SOURCE Restrict lookup to cli, settings, current, os, or default
+    --themes-location SOURCE Restrict lookup to cli, settings, current, os, default, or all
+  themes list:
+    --themes-location SOURCE Restrict listing to cli, settings, current, os, default, or all
 
 Notes:
   themes export refuses to overwrite an existing output file.
+
+  Themes Locations:
+    cli:      — themes from the directory supplied by "--themes-dir".
+    settings: — themes from "<config-file directory>/themes", 
+                when an explicit --config-dir" or 
+                "GOMAPTOPOSTER_CONFIG_DIR" is active.
+    current:  — themes from "themes/" under the current working directory.
+    os:       — themes from the OS's settings themes directory.
+    default:  — themes the come with the application.
+    all:      — CLI, settings, current, OS, and embedded default themes.
+
 `, command)
 	case "font", "fonts":
 		fmt.Printf(`
@@ -320,7 +353,7 @@ Options:
 
 Notes:
   show, export, and delete require an existing settings file.
-  Delete items by their CLI names, including distance, font-family, all-themes,
+  Delete items by their CLI names, including themes-location, distance, font-family, all-themes,
   and favorite-symbols.
 `, command)
 	default:

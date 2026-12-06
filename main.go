@@ -36,42 +36,42 @@ import (
 const postersDir = "posters"
 
 type options struct {
-	city          string
-	country       string
-	latitude      string
-	longitude     string
-	countryLabel  string
-	theme         string
-	allThemes     bool
-	distance      int
-	width         float64
-	height        float64
-	listThemes    bool
-	displayCity   string
-	displayCtry   string
-	fontFamily    string
-	format        string
-	gpx           string
-	buffer        float64
-	routeColor    string
-	routeWidth    string
-	noCoastline   bool
-	noRails       bool
-	outputDir     string
-	configFile    string
-	configDir     string
-	cacheDir      string
-	fontsDir      string
-	createPaths   bool
-	saveSettings  bool
-	themesDir     string
-	themeLocation string
-	quality       float64
-	noRecents     bool
-	favorites     []string
-	marksFile     string
-	marks         []mark.Mark
-	mirror        string
+	city           string
+	country        string
+	latitude       string
+	longitude      string
+	countryLabel   string
+	theme          string
+	allThemes      bool
+	distance       int
+	width          float64
+	height         float64
+	listThemes     bool
+	displayCity    string
+	displayCtry    string
+	fontFamily     string
+	format         string
+	gpx            string
+	buffer         float64
+	routeColor     string
+	routeWidth     string
+	noCoastline    bool
+	noRails        bool
+	outputDir      string
+	configFile     string
+	configDir      string
+	cacheDir       string
+	fontsDir       string
+	createPaths    bool
+	saveSettings   bool
+	themesDir      string
+	themesLocation string
+	quality        float64
+	noRecents      bool
+	favorites      []string
+	marksFile      string
+	marks          []mark.Mark
+	mirror         string
 }
 
 type action struct {
@@ -206,6 +206,10 @@ func main() {
 	if found {
 		applySettings(&opts, loaded, explicit)
 	}
+	if _, err := sourceFromString(opts.themesLocation); err != nil {
+		fmt.Printf("Error: %v\n", err)
+		os.Exit(1)
+	}
 	if opts.saveSettings {
 		if err := config.Save(settingsPath, settingsFromOptions(opts), opts.createPaths || !settingsExplicit); err != nil {
 			fmt.Printf("Error saving settings: %v\n", err)
@@ -219,7 +223,8 @@ func main() {
 
 	resolver := makeResolver(opts, settingsPath, dataDir)
 	if opts.listThemes {
-		listThemes(resolver)
+		requested, _ := sourceFromString(opts.themesLocation)
+		listThemes(resolver, requested)
 		return
 	}
 
@@ -269,7 +274,12 @@ func main() {
 		opts.fontsDir = fontsDir
 	}
 
-	available, err := resolver.List()
+	requested, sourceErr := sourceFromString(opts.themesLocation)
+	if sourceErr != nil {
+		fmt.Printf("Error: %v\n", sourceErr)
+		os.Exit(1)
+	}
+	available, err := resolver.ListAt(requested)
 	if err != nil || len(available) == 0 {
 		fmt.Println("No themes found.")
 		os.Exit(1)
@@ -277,17 +287,12 @@ func main() {
 
 	var themesToGen []theme.Ref
 	if opts.allThemes {
-		themesToGen, err = resolver.ListAll()
+		themesToGen, err = resolver.ListAllAt(requested)
 		if err != nil {
 			fmt.Printf("Error listing themes: %v\n", err)
 			os.Exit(1)
 		}
 	} else {
-		requested, sourceErr := sourceFromString(opts.themeLocation)
-		if sourceErr != nil {
-			fmt.Printf("Error: %v\n", sourceErr)
-			os.Exit(1)
-		}
 		ref, findErr := resolver.Find(opts.theme, requested)
 		if findErr != nil {
 			fmt.Printf("Error: Theme '%s' not found.\n", opts.theme)
@@ -620,17 +625,17 @@ func parseArgsMeta(args []string) (options, map[string]bool, error) {
 		"--font-family": &opts.fontFamily,
 		"--format":      &opts.format, "-f": &opts.format,
 		"--gpx": &opts.gpx, "-g": &opts.gpx,
-		"--route-color":    &opts.routeColor,
-		"--route-width":    &opts.routeWidth,
-		"--output-dir":     &opts.outputDir,
-		"--cache-dir":      &opts.cacheDir,
-		"--fonts-dir":      &opts.fontsDir,
-		"--config-file":    &opts.configFile,
-		"--config-dir":     &opts.configDir,
-		"--themes-dir":     &opts.themesDir,
-		"--theme-location": &opts.themeLocation,
-		"--marks-file":     &opts.marksFile,
-		"--mirror":         &opts.mirror,
+		"--route-color":     &opts.routeColor,
+		"--route-width":     &opts.routeWidth,
+		"--output-dir":      &opts.outputDir,
+		"--cache-dir":       &opts.cacheDir,
+		"--fonts-dir":       &opts.fontsDir,
+		"--config-file":     &opts.configFile,
+		"--config-dir":      &opts.configDir,
+		"--themes-dir":      &opts.themesDir,
+		"--themes-location": &opts.themesLocation,
+		"--marks-file":      &opts.marksFile,
+		"--mirror":          &opts.mirror,
 	}
 	boolFlags := map[string]*bool{
 		"--all-themes": &opts.allThemes, "--All-themes": &opts.allThemes,
@@ -803,6 +808,9 @@ func applySettings(o *options, s config.Settings, explicit map[string]bool) {
 	if !flagSet(explicit, "--theme", "-t") && s.Theme != "" {
 		o.theme = s.Theme
 	}
+	if !flagSet(explicit, "--themes-location") {
+		o.themesLocation = s.ThemesLocation
+	}
 	if !flagSet(explicit, "--all-themes") {
 		o.allThemes = s.AllThemes
 	}
@@ -867,6 +875,7 @@ func settingsFromOptions(o options) config.Settings {
 		Longitude:       o.longitude,
 		CountryLabel:    o.countryLabel,
 		Theme:           o.theme,
+		ThemesLocation:  o.themesLocation,
 		AllThemes:       o.allThemes,
 		Distance:        o.distance,
 		Width:           o.width,
@@ -1220,7 +1229,11 @@ func listThemesAction(args []string) error {
 	if o.configDir != "" || os.Getenv("GOMAPTOPOSTER_CONFIG_DIR") != "" {
 		r.Settings = filepath.Join(filepath.Dir(path), "themes")
 	}
-	listThemes(r)
+	requested, err := sourceFromString(o.location)
+	if err != nil {
+		return err
+	}
+	listThemes(r, requested)
 	return nil
 }
 
@@ -1301,6 +1314,9 @@ func saveSettingsAction(args []string) error {
 	if found {
 		applySettings(&opts, loaded, explicit)
 	}
+	if _, err := sourceFromString(opts.themesLocation); err != nil {
+		return err
+	}
 	if err := config.Save(path, settingsFromOptions(opts), opts.createPaths || !settingsExplicit); err != nil {
 		return err
 	}
@@ -1338,6 +1354,7 @@ func settingsFields() []settingsField {
 		{name: "longitude", flag: "--longitude", value: func(s config.Settings) string { return s.Longitude }},
 		{name: "country-label", flag: "--country-label", value: func(s config.Settings) string { return s.CountryLabel }},
 		{name: "theme", flag: "--theme", value: func(s config.Settings) string { return s.Theme }},
+		{name: "themes-location", flag: "--themes-location", value: func(s config.Settings) string { return s.ThemesLocation }},
 		{name: "all-themes", flag: "--all-themes", boolean: true, value: func(s config.Settings) string {
 			if s.AllThemes {
 				return "true"
@@ -1509,6 +1526,8 @@ func clearSetting(settings *config.Settings, item string) bool {
 		settings.CountryLabel = ""
 	case "theme":
 		settings.Theme = ""
+	case "themes-location":
+		settings.ThemesLocation = ""
 	case "all-themes":
 		settings.AllThemes = false
 	case "distance", "d":
@@ -1873,7 +1892,7 @@ func parseThemeAction(args []string) (themeActionOptions, error) {
 			o.dir = v
 		case "--output":
 			o.output = v
-		case "--theme-location":
+		case "--themes-location":
 			o.location = v
 		case "--config-file":
 			o.configFile = v
@@ -1894,10 +1913,10 @@ func sourceFromString(s string) (theme.Source, error) {
 		return "", nil
 	}
 	switch theme.Source(s) {
-	case theme.SourceCLI, theme.SourceSettings, theme.SourceCurrent, theme.SourceOS, theme.SourceDefault:
+	case theme.SourceCLI, theme.SourceSettings, theme.SourceCurrent, theme.SourceOS, theme.SourceDefault, theme.SourceAll:
 		return theme.Source(s), nil
 	}
-	return "", fmt.Errorf("invalid theme location %q (use cli, settings, current, os, or default)", s)
+	return "", fmt.Errorf("invalid themes location %q (use cli, settings, current, os, default, or all)", s)
 }
 
 func themeSourceFilename(path string) (string, error) {
@@ -2368,8 +2387,8 @@ func parseLatLon(s string) (float64, error) {
 	return sign * (deg + min/60 + sec/3600), nil
 }
 
-func listThemes(resolver theme.Resolver) {
-	refs, err := resolver.List()
+func listThemes(resolver theme.Resolver, requested theme.Source) {
+	refs, err := resolver.ListAt(requested)
 	if err != nil || len(refs) == 0 {
 		fmt.Println("No themes found.")
 		return
