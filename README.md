@@ -9,6 +9,35 @@ This is a faithful re-implementation of the Python `create_map_poster.py`
 pipeline using a pure-Go stack (no cgo). Fonts and themes are embedded into the
 binary, so a single compiled executable is fully self-contained.
 
+## Examples 
+
+| Theme | Example |
+|-------|---------|
+| autumn | [<img src="images/posters/venice-autumn-5000d-8w-8h-300q-examples.png" width=300>](images/posters/venice-autumn-5000d-8w-8h-300q-examples.png) |
+| blueprint | [<img src="images/posters/venice-blueprint-5000d-8w-8h-300q-examples.png" width=300>](images/posters/venice-blueprint-5000d-8w-8h-300q-examples.png) |
+| contrast_zones | [<img src="images/posters/venice-contrast_zones-5000d-8w-8h-300q-examples.png" width=300>](images/posters/venice-contrast_zones-5000d-8w-8h-300q-examples.png) |
+| copper_patina | [<img src="images/posters/venice-copper_patina-5000d-8w-8h-300q-examples.png" width=300>](images/posters/venice-copper_patina-5000d-8w-8h-300q-examples.png) |
+| emerald | [<img src="images/posters/venice-emerald-5000d-8w-8h-300q-examples.png" width=300>](images/posters/venice-emerald-5000d-8w-8h-300q-examples.png) |
+| forest | [<img src="images/posters/venice-forest-5000d-8w-8h-300q-examples.png" width=300>](images/posters/venice-forest-5000d-8w-8h-300q-examples.png) |
+| gradient_roads | [<img src="images/posters/venice-gradient_roads-5000d-8w-8h-300q-examples.png" width=300>](images/posters/venice-gradient_roads-5000d-8w-8h-300q-examples.png) |
+| japanese_ink | [<img src="images/posters/venice-japanese_ink-5000d-8w-8h-300q-examples.png" width=300>](images/posters/venice-japanese_ink-5000d-8w-8h-300q-examples.png) |
+| midnight_blue | [<img src="images/posters/venice-midnight_blue-5000d-8w-8h-300q-examples.png" width=300>](images/posters/venice-midnight_blue-5000d-8w-8h-300q-examples.png) |
+| monochrome_blue | [<img src="images/posters/venice-monochrome_blue-5000d-8w-8h-300q-examples.png" width=300>](images/posters/venice-monochrome_blue-5000d-8w-8h-300q-examples.png) |
+| neon_cyberpunk | [<img src="images/posters/venice-neon_cyberpunk-5000d-8w-8h-300q-examples.png" width=300>](images/posters/venice-neon_cyberpunk-5000d-8w-8h-300q-examples.png) |
+| noir | [<img src="images/posters/venice-noir-5000d-8w-8h-300q-examples.png" width=300>](images/posters/venice-noir-5000d-8w-8h-300q-examples.png) |
+| ocean | [<img src="images/posters/venice-ocean-5000d-8w-8h-300q-examples.png" width=300>](images/posters/venice-ocean-5000d-8w-8h-300q-examples.png) |
+| pastel_dream | [<img src="images/posters/venice-pastel_dream-5000d-8w-8h-300q-examples.png" width=300>](images/posters/venice-pastel_dream-5000d-8w-8h-300q-examples.png) |
+| sunset | [<img src="images/posters/venice-sunset-5000d-8w-8h-300q-examples.png" width=300>](images/posters/venice-sunset-5000d-8w-8h-300q-examples.png) |
+| terracotta | [<img src="images/posters/venice-terracotta-5000d-8w-8h-300q-examples.png" width=300>](images/posters/venice-terracotta-5000d-8w-8h-300q-examples.png) |
+| warm_beige | [<img src="images/posters/venice-warm_beige-5000d-8w-8h-300q-examples.png" width=300>](images/posters/venice-warm_beige-5000d-8w-8h-300q-examples.png) |
+
+Examples and table were created with:
+
+* Create Examples: `./gomaptoposter --city Venice --country Italy -d 5000 --mirror europe -H 8 -W 8 --themes-location default --all-themes`
+* Rename files to replace the datetime with "examples"
+* Create Table Rows: `ls images/posters/*.png | awk -F"-" '{ print "| " $2 " | [<img src=\"" $0 "\" width="300">](" $0 ") |"; }'`
+
+
 ## Build
 
 ```sh
