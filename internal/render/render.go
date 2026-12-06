@@ -379,22 +379,24 @@ func railStrokeWidth(th theme.Theme, railway string) float64 {
 // gradientFade draws a bg-colored alpha fade over the bottom or top quarter of
 // the canvas, reproducing create_gradient_fade (zorder 10).
 func gradientFade(ctx *canvas.Context, col color.RGBA, w, h float64, location string) {
-	var y0, y1 float64
+	var y0 float64
 	var aStart, aEnd float64 // alpha at y0 and y1
 	if location == "bottom" {
-		y0, y1 = 0, 0.25*h
+		y0 = 0
 		aStart, aEnd = 1, 0 // opaque at the very bottom, fading up
 	} else {
-		y0, y1 = 0.75*h, h
+		y0 = 0.75 * h
 		aStart, aEnd = 0, 1 // fading up to opaque at the top
 	}
 
-	grad := canvas.NewLinearGradient(canvas.Point{X: 0, Y: y0}, canvas.Point{X: 0, Y: y1})
+	span := 0.25 * h
+
+	grad := canvas.NewLinearGradient(canvas.Point{X: 0, Y: 0}, canvas.Point{X: 0, Y: span})
 	grad.Add(0, withAlphaF(col, aStart))
 	grad.Add(1, withAlphaF(col, aEnd))
 
 	ctx.SetFillGradient(grad)
-	ctx.DrawPath(0, y0, canvas.Rectangle(w, y1-y0))
+	ctx.DrawPath(0, y0, canvas.Rectangle(w, span))
 	ctx.SetFill(nil)
 }
 
