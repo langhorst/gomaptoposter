@@ -8,6 +8,7 @@
 
   // Theme and rendering defaults.
   "theme": "terracotta",
+  "themes_location": "",
   "all_themes": false,
   "distance": 18000,
   "width": 12,
