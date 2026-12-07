@@ -93,6 +93,15 @@ func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon, rivers []orb
 	wmm := p.WidthIn * mmPerInch
 	hmm := p.HeightIn * mmPerInch
 
+	lineScale := math.Round((math.Min(p.WidthIn, p.HeightIn)/12.0)*10)/10 + 0.3
+	if lineScale > 1.0 {
+		// cap the font scale
+		lineScale = 1
+	} else if lineScale < 0.3 {
+		// put a minimum on scale
+		lineScale = 0.3
+	}
+
 	c := canvas.New(wmm, hmm)
 	ctx := canvas.NewContext(c)
 
@@ -117,13 +126,13 @@ func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon, rivers []orb
 	// Layer 0.5 / 0.8: parks then water (filled polygons).
 	fillPolys(ctx, parks, theme.ParseHex(p.Theme.Parks), toCanvas)
 	fillPolys(ctx, water, theme.ParseHex(p.Theme.Water), toCanvas)
-	drawRivers(ctx, rivers, theme.ParseHex(p.Theme.Water), toCanvas)
+	drawRivers(ctx, rivers, theme.ParseHex(p.Theme.Water), lineScale, toCanvas)
 
 	// Layer 2: roads, grouped by highway bucket and stroked least->most important.
-	drawRoads(ctx, roads, p.Theme, toCanvas)
+	drawRoads(ctx, roads, p.Theme, lineScale, toCanvas)
 
 	// Layer 2.2: roads, grouped by highway bucket and stroked least->most important.
-	drawRails(ctx, rails, p.Theme, toCanvas)
+	drawRails(ctx, rails, p.Theme, lineScale, toCanvas)
 
 	// Layer 2.5: GPS route overlay, above roads.
 	drawRoute(ctx, route, p, toCanvas)
@@ -142,7 +151,7 @@ func Poster(p Params, roads []osm.Road, water, parks []orb.Polygon, rivers []orb
 }
 
 // drawRivers strokes single-line OSM rivers beneath the road network.
-func drawRivers(ctx *canvas.Context, rivers []orb.LineString, col color.RGBA, toCanvas func(lon, lat float64) (float64, float64)) {
+func drawRivers(ctx *canvas.Context, rivers []orb.LineString, col color.RGBA, scale float64, toCanvas func(lon, lat float64) (float64, float64)) {
 	if len(rivers) == 0 {
 		return
 	}
@@ -161,7 +170,7 @@ func drawRivers(ctx *canvas.Context, rivers []orb.LineString, col color.RGBA, to
 		}
 	}
 	ctx.SetStrokeColor(col)
-	ctx.SetStrokeWidth(1.5 * mmPerPt)
+	ctx.SetStrokeWidth(1.5 * mmPerPt * scale)
 	ctx.SetStrokeCapper(canvas.RoundCap)
 	ctx.SetStrokeJoiner(canvas.RoundJoin)
 	ctx.SetFill(nil)
@@ -181,7 +190,7 @@ func drawRoute(ctx *canvas.Context, route []orb.LineString, p Params, toCanvas f
 	if col == "" {
 		col = theme.DefaultRouteColor
 	}
-	scale := math.Min(p.WidthIn, p.HeightIn) / 12.0
+	scale := math.Max(0.3, math.Round((math.Min(p.WidthIn, p.HeightIn)/12.0)*10)/10)
 	widthPt := p.RouteWidthPt
 	if widthPt <= 0 {
 		widthPt = RouteWidths["medium"]
@@ -244,7 +253,7 @@ func fillPolys(ctx *canvas.Context, polys []orb.Polygon, col color.RGBA, toCanva
 	ctx.SetFillRule(canvas.NonZero)
 }
 
-func drawRoads(ctx *canvas.Context, roads []osm.Road, th theme.Theme, toCanvas func(lon, lat float64) (float64, float64)) {
+func drawRoads(ctx *canvas.Context, roads []osm.Road, th theme.Theme, scale float64, toCanvas func(lon, lat float64) (float64, float64)) {
 	// Bucket roads so each color/width group is stroked in a single path.
 	type bucket struct {
 		path  *canvas.Path
@@ -279,7 +288,7 @@ func drawRoads(ctx *canvas.Context, roads []osm.Road, th theme.Theme, toCanvas f
 			b = &bucket{
 				path:  &canvas.Path{},
 				color: theme.ParseHex(th.ColorForRoad(r.Highway)),
-				width: th.WidthForRoad(r.Highway) * mmPerPt * roadWidthScale,
+				width: th.WidthForRoad(r.Highway) * mmPerPt * roadWidthScale * scale,
 			}
 			buckets[name] = b
 		}
@@ -308,7 +317,7 @@ func drawRoads(ctx *canvas.Context, roads []osm.Road, th theme.Theme, toCanvas f
 	ctx.SetStroke(nil)
 }
 
-func drawRails(ctx *canvas.Context, rails []osm.Rail, th theme.Theme, toCanvas func(lon, lat float64) (float64, float64)) {
+func drawRails(ctx *canvas.Context, rails []osm.Rail, th theme.Theme, scale float64, toCanvas func(lon, lat float64) (float64, float64)) {
 	// Bucket rails so each color/width group is stroked in a single path.
 	type bucket struct {
 		path  *canvas.Path
@@ -343,7 +352,7 @@ func drawRails(ctx *canvas.Context, rails []osm.Rail, th theme.Theme, toCanvas f
 			b = &bucket{
 				path:  &canvas.Path{},
 				color: theme.ParseHex(th.ColorForRail(r.Railway)),
-				width: railStrokeWidth(th, r.Railway),
+				width: railStrokeWidth(th, r.Railway) * scale,
 			}
 			buckets[name] = b
 		}
@@ -455,9 +464,29 @@ func drawText(ctx *canvas.Context, p Params, w, h float64) {
 
 	// Attribution (alpha 0.5, bottom-right).
 	attrCol := withAlphaF(textCol, 0.5)
-	attrFace := p.Faces.Light.Face(baseAttr, attrCol, canvas.FontRegular)
+
+	// scale copyright font based on poster size
+
+	copyScale := math.Floor(scale*10) / 10
+	if copyScale > 1.0 {
+		// cap the font scale
+		copyScale = 1
+	} else if copyScale < 0.2 {
+		// put a minimum on font scale
+		copyScale = 0.2
+	}
+	// adjust position of copyright font based on poster size
+	copyX := 0.98
+	copyY := 0.02
+	if w < 152.39 { // width = 6
+		copyX = 0.99
+	}
+	if h < 152.39 { // height = 6
+		copyY = 0.01
+	}
+	attrFace := p.Faces.Light.Face(baseAttr*scale, attrCol, canvas.FontRegular)
 	attr := canvas.NewTextLine(attrFace, "© OpenStreetMap contributors", canvas.Right)
-	ctx.DrawText(0.98*w, 0.02*h, attr)
+	ctx.DrawText(copyX*w, copyY*h, attr)
 }
 
 func drawCentered(ctx *canvas.Context, s string, face *canvas.FontFace, x, y float64) {
