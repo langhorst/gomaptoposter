@@ -11,12 +11,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/tdewolff/canvas"
 	tdfont "github.com/tdewolff/font"
+	"github.com/unstablebuild/fontinfo"
 
 	"gomaptoposter/assets"
 )
@@ -26,18 +28,54 @@ type Faces struct {
 	Bold    *canvas.FontFamily
 	Regular *canvas.FontFamily
 	Light   *canvas.FontFamily
+	Symbols *canvas.FontFamily
+}
+
+// LocalFont describes a usable installed font file.
+type LocalFont struct {
+	Family string
+	Path   string
 }
 
 const (
-	cacheDir    = "fonts/cache"
-	httpTimeout = 10 * time.Second
+	defaultCacheDir    = "fonts"
+	httpTimeout        = 10 * time.Second
+	defaultGoogleFonts = "https://fonts.googleapis.com/css2"
 )
+
+var (
+	fontCacheDir        = defaultCacheDir
+	googleFontsEndpoint = defaultGoogleFonts
+	fontHTTPClient      = &http.Client{Timeout: httpTimeout}
+)
+
+func SetDir(requestedDir string) string {
+	if requestedDir != "" {
+		fontCacheDir = requestedDir
+	}
+	return fontCacheDir
+}
 
 // Load returns font faces. With an empty family (or "roboto") it loads the
 // embedded Roboto faces; otherwise it downloads the named Google Fonts family,
 // falling back to Roboto on any failure (mirrors load_fonts).
 func Load(family string) (*Faces, error) {
 	if family != "" && !strings.EqualFold(family, "roboto") {
+		matches, err := FindLocal(family)
+		if err != nil {
+			return nil, err
+		}
+		if len(matches) > 1 {
+			var names []string
+			for _, m := range matches {
+				names = append(names, fmt.Sprintf("%s (%s)", m.Family, m.Path))
+			}
+			return nil, fmt.Errorf("font %q is ambiguous; matches:\n  %s", family, strings.Join(names, "\n  "))
+		}
+		if len(matches) == 1 {
+			fmt.Printf("✓ Using local font: %s\n", matches[0].Path)
+			return loadLocal(matches[0])
+		}
 		fmt.Printf("Loading Google Font: %s\n", family)
 		if f, err := downloadGoogleFont(family); err == nil {
 			fmt.Printf("✓ Font '%s' loaded successfully\n", family)
@@ -47,6 +85,103 @@ func Load(family string) (*Faces, error) {
 		}
 	}
 	return loadRoboto()
+}
+
+// LoadStrict resolves a requested font without silently falling back to
+// Roboto. It is used for mark-specific fonts, where an unavailable request
+// should fail generation rather than change the poster unexpectedly.
+func LoadStrict(family string) (*Faces, error) {
+	if family == "" || strings.EqualFold(family, "roboto") {
+		return loadRoboto()
+	}
+	matches, err := FindLocal(family)
+	if err != nil {
+		return nil, err
+	}
+	if len(matches) > 1 {
+		var names []string
+		for _, m := range matches {
+			names = append(names, fmt.Sprintf("%s (%s)", m.Family, m.Path))
+		}
+		return nil, fmt.Errorf("font %q is ambiguous; matches:\n  %s", family, strings.Join(names, "\n  "))
+	}
+	if len(matches) == 1 {
+		return loadLocal(matches[0])
+	}
+	return downloadGoogleFont(family)
+}
+
+// ListLocal returns installed fonts whose files can be decoded by the renderer.
+func ListLocal() ([]LocalFont, error) {
+	fonts, err := fontinfo.List()
+	if err != nil {
+		return nil, err
+	}
+	result := make([]LocalFont, 0, len(fonts))
+	seen := map[string]bool{}
+	for _, f := range fonts {
+		key := f.Family + "\x00" + f.Path
+		if seen[key] {
+			continue
+		}
+		b, err := os.ReadFile(f.Path)
+		if err != nil {
+			continue
+		}
+		if _, err := tdfont.ToSFNT(b); err != nil {
+			continue
+		}
+		seen[key] = true
+		result = append(result, LocalFont{Family: f.Family, Path: f.Path})
+	}
+	sort.Slice(result, func(i, j int) bool {
+		if strings.EqualFold(result[i].Family, result[j].Family) {
+			return result[i].Path < result[j].Path
+		}
+		return strings.ToLower(result[i].Family) < strings.ToLower(result[j].Family)
+	})
+	return result, nil
+}
+
+var listLocalFonts = ListLocal
+
+// FindLocal finds usable local fonts, preferring exact family matches and then
+// matching the query against family names and filenames.
+func FindLocal(query string) ([]LocalFont, error) {
+	all, err := listLocalFonts()
+	if err != nil {
+		return nil, err
+	}
+	var exact, partial []LocalFont
+	for _, f := range all {
+		if strings.EqualFold(f.Family, query) {
+			exact = append(exact, f)
+			continue
+		}
+		if strings.Contains(strings.ToLower(f.Family), strings.ToLower(query)) || strings.Contains(strings.ToLower(filepath.Base(f.Path)), strings.ToLower(query)) {
+			partial = append(partial, f)
+		}
+	}
+	if len(exact) > 0 {
+		return exact, nil
+	}
+	return partial, nil
+}
+
+func loadLocal(font LocalFont) (*Faces, error) {
+	b, err := os.ReadFile(font.Path)
+	if err != nil {
+		return nil, err
+	}
+	f, err := familyFromBytes(font.Family, b)
+	if err != nil {
+		return nil, err
+	}
+	symbols, err := loadSymbols()
+	if err != nil {
+		return nil, err
+	}
+	return &Faces{Bold: f, Regular: f, Light: f, Symbols: symbols}, nil
 }
 
 func loadRoboto() (*Faces, error) {
@@ -62,7 +197,15 @@ func loadRoboto() (*Faces, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Faces{Bold: bold, Regular: regular, Light: light}, nil
+	symbols, err := loadSymbols()
+	if err != nil {
+		return nil, err
+	}
+	return &Faces{Bold: bold, Regular: regular, Light: light, Symbols: symbols}, nil
+}
+
+func loadSymbols() (*canvas.FontFamily, error) {
+	return familyFromEmbedded("Noto Sans Symbols 2", "fonts/NotoSansSymbols2-Regular.ttf")
 }
 
 func familyFromEmbedded(name, path string) (*canvas.FontFamily, error) {
@@ -130,7 +273,7 @@ func downloadGoogleFont(family string) (*Faces, error) {
 		return nil, fmt.Errorf("no font URLs found in stylesheet")
 	}
 
-	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+	if err := os.MkdirAll(fontCacheDir, 0o755); err != nil {
 		return nil, err
 	}
 
@@ -167,7 +310,11 @@ func downloadGoogleFont(family string) (*Faces, error) {
 	if families["light"] == nil {
 		families["light"] = families["regular"]
 	}
-	return &Faces{Bold: families["bold"], Regular: families["regular"], Light: families["light"]}, nil
+	symbols, err := loadSymbols()
+	if err != nil {
+		return nil, err
+	}
+	return &Faces{Bold: families["bold"], Regular: families["regular"], Light: families["light"], Symbols: symbols}, nil
 }
 
 // loadCachedFamily loads previously downloaded weights from the fonts cache,
@@ -176,7 +323,7 @@ func downloadGoogleFont(family string) (*Faces, error) {
 func loadCachedFamily(safe string) (*Faces, bool) {
 	load := func(weightKey string) *canvas.FontFamily {
 		for _, ext := range []string{"woff2", "ttf"} {
-			path := filepath.Join(cacheDir, fmt.Sprintf("%s_%s.%s", safe, weightKey, ext))
+			path := filepath.Join(fontCacheDir, fmt.Sprintf("%s_%s.%s", safe, weightKey, ext))
 			if b, err := os.ReadFile(path); err == nil {
 				if fam, err := familyFromBytes(safe+"_"+weightKey, b); err == nil {
 					return fam
@@ -197,7 +344,11 @@ func loadCachedFamily(safe string) (*Faces, bool) {
 	if light == nil {
 		light = regular
 	}
-	return &Faces{Bold: bold, Regular: regular, Light: light}, true
+	symbols, err := loadSymbols()
+	if err != nil {
+		return nil, false
+	}
+	return &Faces{Bold: bold, Regular: regular, Light: light, Symbols: symbols}, true
 }
 
 func fetchGoogleCSS(family string, weights []int) (string, error) {
@@ -208,15 +359,14 @@ func fetchGoogleCSS(family string, weights []int) (string, error) {
 	q := url.Values{}
 	q.Set("family", fmt.Sprintf("%s:wght@%s", family, strings.Join(ws, ";")))
 
-	req, err := http.NewRequest(http.MethodGet, "https://fonts.googleapis.com/css2?"+q.Encode(), nil)
+	req, err := http.NewRequest(http.MethodGet, googleFontsEndpoint+"?"+q.Encode(), nil)
 	if err != nil {
 		return "", err
 	}
 	// Mozilla UA yields woff2 (best compression); ToSFNT decodes it.
 	req.Header.Set("User-Agent", "Mozilla/5.0")
 
-	client := &http.Client{Timeout: httpTimeout}
-	resp, err := client.Do(req)
+	resp, err := fontHTTPClient.Do(req)
 	if err != nil {
 		return "", err
 	}
@@ -250,12 +400,11 @@ func loadOrDownload(safe, weightKey, fontURL string) (*canvas.FontFamily, error)
 	if strings.HasSuffix(fontURL, ".woff2") {
 		ext = "woff2"
 	}
-	path := filepath.Join(cacheDir, fmt.Sprintf("%s_%s.%s", safe, weightKey, ext))
+	path := filepath.Join(fontCacheDir, fmt.Sprintf("%s_%s.%s", safe, weightKey, ext))
 
 	b, err := os.ReadFile(path)
 	if err != nil {
-		client := &http.Client{Timeout: httpTimeout}
-		resp, derr := client.Get(fontURL)
+		resp, derr := fontHTTPClient.Get(fontURL)
 		if derr != nil {
 			return nil, derr
 		}

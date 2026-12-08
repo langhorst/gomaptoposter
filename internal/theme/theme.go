@@ -31,9 +31,13 @@ type Theme struct {
 	RoadTertiary    string `json:"road_tertiary"`
 	RoadResidential string `json:"road_residential"`
 	RoadDefault     string `json:"road_default"`
+
+	// these are optional for backwards compatibility
+	RailDefault string `json:"rail_default,omitempty"`
+	MarkDefault string `json:"mark_default,omitempty"`
 	// Route is an optional accent color for an overlaid GPS trace. Themes that
 	// omit it fall back to DefaultRouteColor.
-	Route string `json:"route"`
+	Route string `json:"route,omitempty"`
 }
 
 // DefaultRouteColor is a vivid red used for GPS route overlays when neither the
@@ -58,6 +62,7 @@ var terracotta = Theme{
 	RoadTertiary:    "#D9A08A",
 	RoadResidential: "#E5C4B0",
 	RoadDefault:     "#D9A08A",
+	RailDefault:     "#B87333",
 }
 
 // List returns the available theme names (file basenames without .json),
@@ -101,9 +106,19 @@ func firstHighway(highway string) string {
 	return highway
 }
 
-// ColorFor returns the hex color for a road's highway type, reproducing the
+// firstRailway normalizes an OSM railway tag value, which may be a single
+// string or (in Overpass data already split) a string. The Python code took the
+// first element of a list; for ways we receive a single tag value.
+func firstRailway(railway string) string {
+	if railway == "" {
+		return "unclassified"
+	}
+	return railway
+}
+
+// ColorForRoad returns the hex color for a road's highway type, reproducing the
 // hierarchy buckets in get_edge_colors_by_type.
-func (t Theme) ColorFor(highway string) string {
+func (t Theme) ColorForRoad(highway string) string {
 	switch firstHighway(highway) {
 	case "motorway", "motorway_link":
 		return t.RoadMotorway
@@ -120,9 +135,62 @@ func (t Theme) ColorFor(highway string) string {
 	}
 }
 
+// ColorForRail returns the hex color for a rail's type, reproducing the
+// hierarchy buckets in get_edge_colors_by_type.
+func (t Theme) ColorForRail(rail string) string {
+	// not all themes have RailDefault defined
+	if t.RailDefault != "" {
+		return t.RailDefault
+	} else {
+		return t.RoadResidential
+	}
+}
+
+// ColorField returns a named theme color for mark configuration.
+func (t Theme) ColorField(name string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "bg":
+		return t.Bg, t.Bg != ""
+	case "text":
+		return t.Text, t.Text != ""
+	case "gradient_color":
+		return t.GradientColor, t.GradientColor != ""
+	case "water":
+		return t.Water, t.Water != ""
+	case "parks":
+		return t.Parks, t.Parks != ""
+	case "road_motorway":
+		return t.RoadMotorway, t.RoadMotorway != ""
+	case "road_primary":
+		return t.RoadPrimary, t.RoadPrimary != ""
+	case "road_secondary":
+		return t.RoadSecondary, t.RoadSecondary != ""
+	case "road_tertiary":
+		return t.RoadTertiary, t.RoadTertiary != ""
+	case "road_residential":
+		return t.RoadResidential, t.RoadResidential != ""
+	case "road_default":
+		return t.RoadDefault, t.RoadDefault != ""
+	case "rail_default":
+		return t.RailDefault, t.RailDefault != ""
+	case "mark_default":
+		return t.MarkDefault, t.MarkDefault != ""
+	default:
+		return "", false
+	}
+}
+
+// MarkDefaultColor returns mark_default when present, otherwise text.
+func (t Theme) MarkDefaultColor() string {
+	if t.MarkDefault != "" {
+		return t.MarkDefault
+	}
+	return t.Text
+}
+
 // WidthFor returns the matplotlib line width (in points) for a road's highway
 // type, reproducing get_edge_widths_by_type.
-func (t Theme) WidthFor(highway string) float64 {
+func (t Theme) WidthForRoad(highway string) float64 {
 	switch firstHighway(highway) {
 	case "motorway", "motorway_link":
 		return 1.2
@@ -134,6 +202,25 @@ func (t Theme) WidthFor(highway string) float64 {
 		return 0.6
 	default:
 		return 0.4
+	}
+}
+
+// WidthForRails returns the matplotlib line width (in points) for a rails's
+// type, reproducing get_edge_widths_by_type.
+func (t Theme) WidthForRail(rail string) float64 {
+	switch firstHighway(rail) {
+	case "rail", "light_rail", "narrow_gauge", "monorail":
+		return 1.2
+	case "subway":
+		return 1.1
+	case "funicular":
+		return 1.1
+	case "tram":
+		return 0.9
+	case "miniature":
+		return 0.6
+	default:
+		return 1.0
 	}
 }
 
