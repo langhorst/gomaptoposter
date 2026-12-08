@@ -9,6 +9,37 @@ This is a faithful re-implementation of the Python `create_map_poster.py`
 pipeline using a pure-Go stack (no cgo). Fonts and themes are embedded into the
 binary, so a single compiled executable is fully self-contained.
 
+## Examples
+
+| Theme | Example |
+|-------|---------|
+| autumn | [<img src="images/posters/venice_autumn_examples.png" width=300>](images/posters/venice_autumn_examples.png) |
+| blueprint | [<img src="images/posters/venice_blueprint_examples.png" width=300>](images/posters/venice_blueprint_examples.png) |
+| contrast_zones | [<img src="images/posters/venice_contrast_zones_examples.png" width=300>](images/posters/venice_contrast_zones_examples.png) |
+| copper_patina | [<img src="images/posters/venice_copper_patina_examples.png" width=300>](images/posters/venice_copper_patina_examples.png) |
+| emerald | [<img src="images/posters/venice_emerald_examples.png" width=300>](images/posters/venice_emerald_examples.png) |
+| forest | [<img src="images/posters/venice_forest_examples.png" width=300>](images/posters/venice_forest_examples.png) |
+| gradient_roads | [<img src="images/posters/venice_gradient_roads_examples.png" width=300>](images/posters/venice_gradient_roads_examples.png) |
+| japanese_ink | [<img src="images/posters/venice_japanese_ink_examples.png" width=300>](images/posters/venice_japanese_ink_examples.png) |
+| midnight_blue | [<img src="images/posters/venice_midnight_blue_examples.png" width=300>](images/posters/venice_midnight_blue_examples.png) |
+| monochrome_blue | [<img src="images/posters/venice_monochrome_blue_examples.png" width=300>](images/posters/venice_monochrome_blue_examples.png) |
+| neon_cyberpunk | [<img src="images/posters/venice_neon_cyberpunk_examples.png" width=300>](images/posters/venice_neon_cyberpunk_examples.png) |
+| noir | [<img src="images/posters/venice_noir_examples.png" width=300>](images/posters/venice_noir_examples.png) |
+| ocean | [<img src="images/posters/venice_ocean_examples.png" width=300>](images/posters/venice_ocean_examples.png) |
+| pastel_dream | [<img src="images/posters/venice_pastel_dream_examples.png" width=300>](images/posters/venice_pastel_dream_examples.png) |
+| sunset | [<img src="images/posters/venice_sunset_examples.png" width=300>](images/posters/venice_sunset_examples.png) |
+| terracotta | [<img src="images/posters/venice_terracotta_examples.png" width=300>](images/posters/venice_terracotta_examples.png) |
+| warm_beige | [<img src="images/posters/venice_warm_beige_examples.png" width=300>](images/posters/venice_warm_beige_examples.png) |
+
+Examples created with: `go run . --city Venice --country Italy -d 5000  -H 8 -W 8 --all-themes`
+
+## Custom Themes
+
+Additional themes are available from [maptoposter-themes](https://github.com/weisnobody/maptoposter-themes) which has been collected by another user.
+
+* The themes from there can be added to the `assets/themes/` directory to be available
+* Note that some of the themes in that repo have extended versions (custom fields) from a couple of the default themes.
+
 ## Build
 
 ```sh
